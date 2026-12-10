@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShetkariMitra</string>
+
+    <!-- Demo / Existing UI -->
+    <string name="demo_toggle_button_show">Show platform info</string>
+    <string name="demo_toggle_button_hide">Hide platform info</string>
+    <string name="demo_greeting_banner">Platform: %1$s</string>
+    <string name="cd_brand_illustration">ShetkariMitra platform illustration</string>
+
+    <!-- Language Selection -->
+    <string name="language_settings_title">Language</string>
+    <string name="language_settings_subtitle">Choose your preferred app language</string>
+    <string name="language_option_system">System Default</string>
+    <string name="language_option_english">English</string>
+    <string name="language_option_hindi">हिन्दी (Hindi)</string>
+    <string name="language_option_marathi">मराठी (Marathi)</string>
+    <string name="language_active_summary">Active language: %1$s</string>
+
+    <!-- Parameterized & Agricultural Examples -->
+    <string name="welcome_farm_workspace">Welcome to %1$s workspace</string>
+    <string name="sample_workspace_dairy">Dairy Farm</string>
+    <string name="sample_currency_label">Daily milk revenue: %1$s</string>
+    <string name="sample_land_area_label">Plot area: %1$s</string>
+    <string name="sample_percentage_label">Target achieved: %1$s</string>
+    <string name="sample_date_label">Last synced: %1$s</string>
+
+    <!-- Measurement Units -->
+    <string name="unit_acre">acres</string>
+    <string name="unit_hectare">ha</string>
+    <string name="unit_guntha">guntha</string>
+    <string name="unit_liter">L</string>
+    <string name="unit_kilogram">kg</string>
+
+    <!-- States & Validation -->
+    <string name="validation_required_field">%1$s is required</string>
+    <string name="state_loading">Loading farm records…</string>
+    <string name="state_empty_records">No records added yet</string>
+    <string name="state_error_generic">Something went wrong. Please try again.</string>
+
+    <!-- Plurals -->
+    <plurals name="animals_count">
+        <item quantity="one">%1$d animal</item>
+        <item quantity="other">%1$d animals</item>
+    </plurals>
+</resources>

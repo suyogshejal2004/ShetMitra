@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">शेतकरीमित्र</string>
+
+    <!-- Demo / Existing UI -->
+    <string name="demo_toggle_button_show">प्लॅटफॉर्म माहिती दाखवा</string>
+    <string name="demo_toggle_button_hide">प्लॅटफॉर्म माहिती लपवा</string>
+    <string name="demo_greeting_banner">प्लॅटफॉर्म: %1$s</string>
+    <string name="cd_brand_illustration">शेतकरीमित्र प्लॅटफॉर्म चित्र</string>
+
+    <!-- Language Selection -->
+    <string name="language_settings_title">भाषा</string>
+    <string name="language_settings_subtitle">तुमची पसंतीची अ‍ॅप भाषा निवडा</string>
+    <string name="language_option_system">सिस्टम डीफॉल्ट</string>
+    <string name="language_option_english">English (इंग्रजी)</string>
+    <string name="language_option_hindi">हिन्दी (हिंदी)</string>
+    <string name="language_option_marathi">मराठी</string>
+    <string name="language_active_summary">सक्रिय भाषा: %1$s</string>
+
+    <!-- Parameterized & Agricultural Examples -->
+    <string name="welcome_farm_workspace">%1$s कार्यक्षेत्रात आपले स्वागत आहे</string>
+    <string name="sample_workspace_dairy">डेअरी फार्म</string>
+    <string name="sample_currency_label">दैनिक दूध उत्पन्न: %1$s</string>
+    <string name="sample_land_area_label">शेत क्षेत्रफळ: %1$s</string>
+    <string name="sample_percentage_label">उद्दिष्ट पूर्ण: %1$s</string>
+    <string name="sample_date_label">शेवटचे सिंक: %1$s</string>
+
+    <!-- Measurement Units -->
+    <string name="unit_acre">एकर</string>
+    <string name="unit_hectare">हेक्टर</string>
+    <string name="unit_guntha">गुंठा</string>
+    <string name="unit_liter">लिटर</string>
+    <string name="unit_kilogram">किलो</string>
+
+    <!-- States & Validation -->
+    <string name="validation_required_field">%1$s आवश्यक आहे</string>
+    <string name="state_loading">शेत नोंदी लोड होत आहेत…</string>
+    <string name="state_empty_records">अद्याप कोणत्याही नोंदी जोडलेल्या नाहीत</string>
+    <string name="state_error_generic">काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा.</string>
+
+    <!-- Plurals -->
+    <plurals name="animals_count">
+        <item quantity="one">%1$d जनावर</item>
+        <item quantity="other">%1$d जनावरे</item>
+    </plurals>
+</resources>
