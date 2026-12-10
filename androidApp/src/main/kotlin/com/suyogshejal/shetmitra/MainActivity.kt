@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
+import com.suyogshejal.shetmitra.core.design.theme.createAndroidThemeManager
 import com.suyogshejal.shetmitra.localization.createAndroidLanguageManager
 
 class MainActivity : ComponentActivity() {
@@ -16,7 +17,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val languageManager = remember { createAndroidLanguageManager(applicationContext) }
-            App(languageManager = languageManager)
+            val themeManager = remember { createAndroidThemeManager(applicationContext) }
+            App(
+                languageManager = languageManager,
+                themeManager = themeManager,
+            )
         }
     }
 }
