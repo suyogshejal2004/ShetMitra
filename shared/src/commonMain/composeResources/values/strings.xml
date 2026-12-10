@@ -165,4 +165,25 @@
     <string name="showcase_delete_message">This action cannot be undone.</string>
     <string name="showcase_snackbar_saved">Saved to workspace</string>
     <string name="showcase_show_snackbar">Show Snackbar</string>
+
+    <!-- Responsive Layout Foundation & Showcase -->
+    <string name="dev_nav_components">Components</string>
+    <string name="dev_nav_responsive">Responsive</string>
+    <string name="responsive_title">Responsive Layout Foundation</string>
+    <string name="responsive_size_compact">Compact (Mobile)</string>
+    <string name="responsive_size_medium">Medium (Tablet)</string>
+    <string name="responsive_size_expanded">Expanded (Desktop)</string>
+    <string name="responsive_current_class">Active Window Class: %1$s</string>
+    <string name="responsive_nav_mode_label">Adaptive Navigation: %1$s</string>
+    <string name="responsive_nav_bar">NavigationBar</string>
+    <string name="responsive_nav_rail">NavigationRail</string>
+    <string name="responsive_nav_sidebar">Sidebar Drawer</string>
+    <string name="responsive_grid_title">Adaptive Grid</string>
+    <string name="responsive_twopane_title">Two-Pane &amp; Master-Detail</string>
+    <string name="responsive_master_item">Workspace Item %1$d</string>
+    <string name="responsive_detail_title">Detail View — %1$s</string>
+    <string name="responsive_detail_body">On Medium and Expanded screens, master and detail appear side-by-side. On Compact screens, selecting an item opens detail with back navigation.</string>
+    <string name="responsive_form_title">Adaptive Form</string>
+    <string name="responsive_dialog_title">Responsive Dialog</string>
+    <string name="responsive_dialog_body">Dialog width adapts cleanly on Tablet and Desktop screens.</string>
 </resources>

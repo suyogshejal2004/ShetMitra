@@ -165,4 +165,25 @@
     <string name="showcase_delete_message">यह क्रिया पूर्ववत नहीं की जा सकती।</string>
     <string name="showcase_snackbar_saved">कार्यक्षेत्र में सहेजा गया</string>
     <string name="showcase_show_snackbar">स्नैकबार दिखाएं</string>
+
+    <!-- Responsive Layout Foundation & Showcase -->
+    <string name="dev_nav_components">कंपोनेंट्स</string>
+    <string name="dev_nav_responsive">रिस्पॉन्सिव</string>
+    <string name="responsive_title">रिस्पॉन्सिव लेआउट फ़ाउंडेशन</string>
+    <string name="responsive_size_compact">कॉम्पैक्ट (मोबाइल)</string>
+    <string name="responsive_size_medium">मीडियम (टैबलेट)</string>
+    <string name="responsive_size_expanded">एक्सपैंडेड (डेस्कटॉप)</string>
+    <string name="responsive_current_class">सक्रिय विंडो क्लास: %1$s</string>
+    <string name="responsive_nav_mode_label">अडैप्टिव नेविगेशन: %1$s</string>
+    <string name="responsive_nav_bar">नेविगेशन बार</string>
+    <string name="responsive_nav_rail">नेविगेशन रेल</string>
+    <string name="responsive_nav_sidebar">साइडबार ड्रॉअर</string>
+    <string name="responsive_grid_title">अडैप्टिव ग्रिड</string>
+    <string name="responsive_twopane_title">टू-पेन और मास्टर-डिटेल</string>
+    <string name="responsive_master_item">कार्यक्षेत्र आइटम %1$d</string>
+    <string name="responsive_detail_title">विवरण दृश्य — %1$s</string>
+    <string name="responsive_detail_body">मीडियम और एक्सपैंडेड स्क्रीन पर मास्टर और विवरण साथ-साथ दिखते हैं। कॉम्पैक्ट स्क्रीन पर बैक नेविगेशन के साथ विवरण खुलता है।</string>
+    <string name="responsive_form_title">अडैप्टिव फ़ॉर्म</string>
+    <string name="responsive_dialog_title">रिस्पॉन्सिव डायलॉग</string>
+    <string name="responsive_dialog_body">टैबलेट और डेस्कटॉप स्क्रीन पर डायलॉग की चौड़ाई स्वतः अनुकूलित होती है।</string>
 </resources>
