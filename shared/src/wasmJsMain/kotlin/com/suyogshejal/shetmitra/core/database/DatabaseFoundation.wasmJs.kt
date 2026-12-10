@@ -6,5 +6,6 @@ actual fun createPlatformDatabase(dispatchers: DispatcherProvider): AppDatabaseF
     object : AppDatabaseFoundation {
         override val config: DatabaseConfig = DatabaseConfig()
         override val transactionRunner: TransactionRunner = MutexTransactionRunner()
+        override val metadataStore: AppMetadataStore = InMemoryAppMetadataStore()
         override val pendingOperationStore: PendingOperationStore = InMemoryPendingOperationStore()
     }

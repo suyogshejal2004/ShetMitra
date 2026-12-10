@@ -51,11 +51,9 @@ kotlin {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
     }
+    applyDefaultHierarchyTemplate()
+
     sourceSets {
-        androidMain.dependencies {
-            implementation(libs.compose.uiToolingPreview)
-            implementation(libs.compose.uiTooling)
-        }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
@@ -69,6 +67,31 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
+        val sqliteMain = create("sqliteMain") {
+            dependsOn(commonMain.get())
+            dependencies {
+                implementation(libs.androidx.sqlite)
+                implementation(libs.androidx.sqlite.bundled)
+            }
+        }
+        val sqliteTest = create("sqliteTest") {
+            dependsOn(commonTest.get())
+        }
+        androidMain.get().dependsOn(sqliteMain)
+        androidMain.dependencies {
+            implementation(libs.compose.uiToolingPreview)
+            implementation(libs.compose.uiTooling)
+        }
+        getByName("androidHostTest").apply {
+            dependsOn(sqliteTest)
+            dependencies {
+                implementation("androidx.sqlite:sqlite-bundled-jvm:${libs.versions.sqlite.get()}")
+            }
+        }
+        iosMain.get().dependsOn(sqliteMain)
+        iosTest.get().dependsOn(sqliteTest)
+        jvmMain.get().dependsOn(sqliteMain)
+        jvmTest.get().dependsOn(sqliteTest)
         jsMain.dependencies {
             implementation(libs.wrappers.browser)
         }

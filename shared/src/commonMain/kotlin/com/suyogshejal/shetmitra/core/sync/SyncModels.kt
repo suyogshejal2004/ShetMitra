@@ -18,6 +18,12 @@ enum class SyncOperationType {
     DELETE,
 }
 
+enum class PendingOperationStatus {
+    PENDING,
+    IN_PROGRESS,
+    FAILED,
+}
+
 enum class ConflictResolutionStrategy {
     LAST_WRITE_WINS,
     SERVER_WINS,
@@ -27,9 +33,12 @@ enum class ConflictResolutionStrategy {
 
 /**
  * Reusable synchronization metadata attached to offline-first domain records.
+ * Includes family & business ownership identifiers for multi-tenant isolation.
  */
 data class SyncMetadata(
     val recordId: String,
+    val familyId: String,
+    val businessId: String,
     val updatedAtEpochMs: Long,
     val updatedByUserId: String?,
     val version: Long = 1L,
@@ -37,7 +46,7 @@ data class SyncMetadata(
 )
 
 /**
- * Persisted local mutation queued for background synchronization.
+ * Durable local mutation queued for background synchronization.
  */
 data class PendingOperation(
     val id: String,
@@ -46,6 +55,9 @@ data class PendingOperation(
     val operationType: SyncOperationType,
     val payloadJson: String,
     val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long = createdAtEpochMs,
+    val nextRetryAtEpochMs: Long = createdAtEpochMs,
+    val status: PendingOperationStatus = PendingOperationStatus.PENDING,
     val retryCount: Int = 0,
     val lastError: String? = null,
 )
