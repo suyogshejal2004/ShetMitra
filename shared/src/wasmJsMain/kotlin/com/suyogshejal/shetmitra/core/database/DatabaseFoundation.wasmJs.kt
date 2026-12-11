@@ -8,4 +8,5 @@ actual fun createPlatformDatabase(dispatchers: DispatcherProvider): AppDatabaseF
         override val transactionRunner: TransactionRunner = MutexTransactionRunner()
         override val metadataStore: AppMetadataStore = InMemoryAppMetadataStore()
         override val pendingOperationStore: PendingOperationStore = InMemoryPendingOperationStore()
+        override val farmStore: FarmStore = InMemoryFarmStore()
     }

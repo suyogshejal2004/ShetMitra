@@ -5,8 +5,19 @@ import com.suyogshejal.shetmitra.core.common.DispatcherProvider
 import com.suyogshejal.shetmitra.core.sync.PendingOperation
 import com.suyogshejal.shetmitra.core.sync.PendingOperationStatus
 import com.suyogshejal.shetmitra.core.sync.SyncOperationType
+import com.suyogshejal.shetmitra.features.farm.domain.AreaUnit
+import com.suyogshejal.shetmitra.features.farm.domain.CropEstablishment
+import com.suyogshejal.shetmitra.features.farm.domain.CropType
+import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
+import com.suyogshejal.shetmitra.features.farm.domain.Farm
+import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
+import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
+import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
+import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
@@ -281,5 +292,59 @@ class SqliteDatabaseTest {
         assertEquals(1_000_000, total)
         println("BENCHMARK reopen_1M_count=${reopenMs}ms | total=$total")
         reopened.close()
+    }
+
+    @Test
+    fun migratesV1ToV2AndPersistsFarmHierarchyAcrossRestart() = runBlocking {
+        val path = tempDbPath("farm_v2")
+        val dispatchers = DbTestDispatchers()
+
+        val v1 = SqliteDatabaseEngine(path, DatabaseConfig(version = 1), dispatchers)
+        v1.metadataStore.put("legacy_key", "preserved")
+        v1.close()
+
+        val v2 = SqliteDatabaseEngine(path, DatabaseConfig(version = 3, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
+        assertEquals(3, v2.currentSchemaVersion())
+        assertEquals("preserved", v2.metadataStore.get("legacy_key").getOrNull())
+
+        v2.farmStore.upsertFarm(
+            Farm("f1", "u1", "Green Acres", "Baramati", totalArea = 8.0, areaUnit = AreaUnit.ACRE, createdAtEpochMs = 100L, updatedAtEpochMs = 100L),
+        )
+        v2.farmStore.upsertPlot(
+            LandPlot("p1", "f1", "East Plot", area = 3.0, areaUnit = AreaUnit.ACRE, createdAtEpochMs = 110L, updatedAtEpochMs = 110L),
+        )
+        v2.farmStore.upsertEstablishment(
+            CropEstablishment(
+                id = "e1",
+                farmId = "f1",
+                plotId = "p1",
+                cropType = CropType.POMEGRANATE,
+                cropCatalogId = "pomegranate",
+                cropName = "Pomegranate",
+                variety = "Bhagwa",
+                cultivationArea = 3.0,
+                areaUnit = AreaUnit.ACRE,
+                plantedAtEpochMs = 120L,
+                lifecycleStrategy = LifecycleStrategy.BAHAR_CONTINUOUS,
+                createdAtEpochMs = 120L,
+                updatedAtEpochMs = 120L,
+            ),
+        )
+        v2.farmStore.upsertCycle(
+            ProductionCycle("c1", "e1", null, CycleKind.BAHAR, 1, "Bahar 1", 130L, createdAtEpochMs = 130L, updatedAtEpochMs = 130L),
+        )
+        v2.farmStore.insertRecord(
+            FarmRecord("r1", "e1", "c1", "p1", FarmRecordType.SPRAY, "Copper Spray", occurredAtEpochMs = 140L, amount = 1200.0, createdAtEpochMs = 140L, updatedAtEpochMs = 140L),
+        )
+        v2.close()
+
+        val reopened = SqliteDatabaseEngine(path, DatabaseConfig(version = 3, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
+        assertEquals(1, reopened.farmStore.observeFarms(false).first().size)
+        assertEquals(1, reopened.farmStore.observePlots("f1").first().size)
+        assertEquals(1, reopened.farmStore.observeEstablishments("f1").first().size)
+        assertEquals(1, reopened.farmStore.observeCycles("e1").first().size)
+        assertEquals(1200.0, reopened.farmStore.observeRecords("c1").first().first().amount)
+        reopened.close()
+        Unit
     }
 }

@@ -58,6 +58,7 @@ import shetmitra.shared.generated.resources.auth_password_label
 import shetmitra.shared.generated.resources.auth_password_updated
 import shetmitra.shared.generated.resources.auth_sign_out
 import shetmitra.shared.generated.resources.auth_signed_in_badge
+import shetmitra.shared.generated.resources.farm_open_cta
 import shetmitra.shared.generated.resources.auth_upgrade_guest_body
 import shetmitra.shared.generated.resources.auth_upgrade_guest_title
 import shetmitra.shared.generated.resources.main_dev_tools_title
@@ -130,6 +131,12 @@ fun MainAppScreen(
                 InformationCard(
                     title = stringResource(Res.string.main_home_title),
                     description = stringResource(Res.string.main_home_local_ready),
+                )
+
+                PrimaryButton(
+                    text = stringResource(Res.string.farm_open_cta),
+                    onClick = { onEvent(AuthUiEvent.Navigate(AppRoute.FARM_LIST)) },
+                    fullWidth = true,
                 )
 
                 uiState.bannerError?.let { ErrorMessage(message = it.localizedMessage()) }

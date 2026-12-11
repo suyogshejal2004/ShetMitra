@@ -15,6 +15,7 @@ import com.suyogshejal.shetmitra.core.firebase.NoOpRemoteDocumentGateway
 import com.suyogshejal.shetmitra.core.firebase.RemoteDocumentGateway
 import com.suyogshejal.shetmitra.core.network.NetworkMonitor
 import com.suyogshejal.shetmitra.core.network.createPlatformNetworkMonitor
+import com.suyogshejal.shetmitra.features.farm.data.FarmRepository
 import com.suyogshejal.shetmitra.localization.LanguageManager
 import com.suyogshejal.shetmitra.localization.createPlatformLanguageManager
 
@@ -36,6 +37,10 @@ class AppContainer(
             gateway = authGateway,
             database = database,
         )
+    }
+
+    val farmRepository: FarmRepository by lazy {
+        FarmRepository(database = database)
     }
 
     companion object {

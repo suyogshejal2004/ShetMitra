@@ -12,8 +12,8 @@ import kotlinx.coroutines.sync.withLock
 
 data class DatabaseConfig(
     val name: String = "shetkarimitra.db",
-    val version: Int = 1,
-    val migrations: List<SchemaMigration> = emptyList(),
+    val version: Int = 3,
+    val migrations: List<SchemaMigration> = DEFAULT_DATABASE_MIGRATIONS,
 )
 
 interface TransactionRunner {
@@ -49,6 +49,7 @@ interface AppDatabaseFoundation {
     val transactionRunner: TransactionRunner
     val metadataStore: AppMetadataStore
     val pendingOperationStore: PendingOperationStore
+    val farmStore: FarmStore
     suspend fun close() {}
 }
 

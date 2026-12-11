@@ -4,16 +4,24 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.suyogshejal.shetmitra.core.auth.AuthSessionState
+import com.suyogshejal.shetmitra.core.design.components.buttons.AppFloatingActionButton
+import com.suyogshejal.shetmitra.core.design.components.icons.AppGlyph
+import com.suyogshejal.shetmitra.core.design.components.icons.AppGlyphKind
 import com.suyogshejal.shetmitra.core.design.components.navigation.AppTopBar
+import com.suyogshejal.shetmitra.core.design.components.navigation.NavigationItem
+import com.suyogshejal.shetmitra.core.design.layout.AdaptiveNavigationScaffold
 import com.suyogshejal.shetmitra.core.design.layout.ProvideWindowSizeClass
 import com.suyogshejal.shetmitra.core.design.preview.ComponentShowcaseScreen
 import com.suyogshejal.shetmitra.core.design.preview.ResponsiveLayoutShowcaseScreen
@@ -30,11 +38,23 @@ import com.suyogshejal.shetmitra.features.auth.LoginScreen
 import com.suyogshejal.shetmitra.features.auth.MainAppScreen
 import com.suyogshejal.shetmitra.features.auth.OnboardingScreen
 import com.suyogshejal.shetmitra.features.auth.SplashScreen
+import com.suyogshejal.shetmitra.features.farm.ui.AddCropWizardScreen
+import com.suyogshejal.shetmitra.features.farm.ui.CropWorkspaceScreen
+import com.suyogshejal.shetmitra.features.farm.ui.FarmDetailScreen
+import com.suyogshejal.shetmitra.features.farm.ui.FarmHomeBody
+import com.suyogshejal.shetmitra.features.farm.ui.FarmListScreen
+import com.suyogshejal.shetmitra.features.farm.ui.FarmUiEvent
+import com.suyogshejal.shetmitra.features.farm.ui.FarmViewModel
+import com.suyogshejal.shetmitra.features.farm.ui.SeasonComparisonScreen
 import com.suyogshejal.shetmitra.localization.AppLocaleProvider
 import org.jetbrains.compose.resources.stringResource
 import shetmitra.shared.generated.resources.Res
+import shetmitra.shared.generated.resources.app_name
+import shetmitra.shared.generated.resources.farm_nav_title
+import shetmitra.shared.generated.resources.home_add_first_crop
 import shetmitra.shared.generated.resources.responsive_title
 import shetmitra.shared.generated.resources.showcase_title
+import shetmitra.shared.generated.resources.theme_nav_settings
 
 @Composable
 @Preview
@@ -51,6 +71,20 @@ fun App(
                     )
                 }
                 val uiState by authViewModel.state.collectAsState()
+                val farmViewModel = viewModel {
+                    FarmViewModel(
+                        repository = container.farmRepository,
+                        dispatchers = container.dispatchers,
+                    )
+                }
+                val farmUiState by farmViewModel.state.collectAsState()
+                val selectedLanguage by container.languageManager.selectedLanguage.collectAsState()
+                val activeLanguage = container.languageManager.resolveEffectiveLanguage(selectedLanguage)
+                val ownerUid = when (val session = uiState.sessionState) {
+                    is AuthSessionState.Authenticated -> session.user.uid
+                    is AuthSessionState.EmailVerificationRequired -> session.user.uid
+                    else -> null
+                }
 
                 Crossfade(targetState = uiState.route, label = "appRoute") { route ->
                     when (route) {
@@ -83,10 +117,112 @@ fun App(
                                 onEvent = authViewModel::onEvent,
                             )
                         }
-                        AppRoute.MAIN_APP -> MainAppScreen(
-                            uiState = uiState,
-                            themeManager = container.themeManager,
-                            onEvent = authViewModel::onEvent,
+                        AppRoute.MAIN_APP -> {
+                            var selectedHomeTab by remember { mutableStateOf("farms") }
+
+                            val destinations = listOf(
+                                NavigationItem(
+                                    id = "farms",
+                                    label = stringResource(Res.string.farm_nav_title),
+                                    icon = { AppGlyph(kind = AppGlyphKind.HOME) },
+                                ),
+                                NavigationItem(
+                                    id = "settings",
+                                    label = stringResource(Res.string.theme_nav_settings),
+                                    icon = { AppGlyph(kind = AppGlyphKind.SETTINGS) },
+                                ),
+                            )
+
+                            AdaptiveNavigationScaffold(
+                                destinations = destinations,
+                                selectedId = selectedHomeTab,
+                                onSelect = { selectedHomeTab = it },
+                                sidebarHeaderTitle = stringResource(Res.string.app_name),
+                                topBar = {
+                                    if (selectedHomeTab == "farms") {
+                                        AppTopBar(title = stringResource(Res.string.farm_nav_title))
+                                    }
+                                },
+                                floatingActionButton = {
+                                    if (selectedHomeTab == "farms") {
+                                        AppFloatingActionButton(
+                                            onClick = {
+                                                farmViewModel.onEvent(FarmUiEvent.ResetWizardState)
+                                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.ADD_CROP_WIZARD))
+                                            },
+                                            contentDescription = stringResource(Res.string.home_add_first_crop),
+                                            icon = { AppGlyph(kind = AppGlyphKind.ADD) },
+                                        )
+                                    }
+                                },
+                            ) { padding ->
+                                if (selectedHomeTab == "farms") {
+                                    FarmHomeBody(
+                                        uiState = farmUiState,
+                                        ownerUid = ownerUid,
+                                        language = activeLanguage,
+                                        onEvent = farmViewModel::onEvent,
+                                        onStartAddCrop = {
+                                            farmViewModel.onEvent(FarmUiEvent.ResetWizardState)
+                                            authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.ADD_CROP_WIZARD))
+                                        },
+                                        onOpenFarmDetail = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FARM_DETAIL)) },
+                                        onOpenWorkspace = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE)) },
+                                        modifier = Modifier.fillMaxSize().padding(padding),
+                                    )
+                                } else {
+                                    MainAppScreen(
+                                        uiState = uiState,
+                                        themeManager = container.themeManager,
+                                        onEvent = authViewModel::onEvent,
+                                        modifier = Modifier.fillMaxSize().padding(padding),
+                                    )
+                                }
+                            }
+                        }
+                        AppRoute.ADD_CROP_WIZARD -> AddCropWizardScreen(
+                            uiState = farmUiState,
+                            ownerUid = ownerUid,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onOpenWorkspace = { estId ->
+                                farmViewModel.onEvent(FarmUiEvent.SelectEstablishment(estId))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE))
+                            },
+                            onClose = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.MAIN_APP)) },
+                        )
+                        AppRoute.FARM_LIST -> FarmListScreen(
+                            uiState = farmUiState,
+                            ownerUid = ownerUid,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onOpenFarm = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FARM_DETAIL)) },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.MAIN_APP)) },
+                        )
+                        AppRoute.FARM_DETAIL -> FarmDetailScreen(
+                            uiState = farmUiState,
+                            ownerUid = ownerUid,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onOpenWorkspace = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE)) },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FARM_LIST)) },
+                        )
+                        AppRoute.CROP_WORKSPACE -> CropWorkspaceScreen(
+                            uiState = farmUiState,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onOpenComparison = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.SEASON_COMPARISON)) },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FARM_DETAIL)) },
+                        )
+                        AppRoute.SEASON_COMPARISON -> SeasonComparisonScreen(
+                            uiState = farmUiState,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onOpenCycleRecords = { cycleId ->
+                                farmViewModel.onEvent(FarmUiEvent.SelectCycle(cycleId))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE))
+                            },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE)) },
                         )
                         AppRoute.COMPONENT_SHOWCASE -> Column(
                             modifier = Modifier

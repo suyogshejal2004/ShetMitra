@@ -46,6 +46,8 @@ class SqliteDatabaseEngine(
     private val _pendingCount = MutableStateFlow(0)
     private val metadataFlows = linkedMapOf<String, MutableStateFlow<String?>>()
 
+    override val farmStore: FarmStore by lazy { SqliteFarmStore(this) }
+
     private suspend fun ensureConnection(): SQLiteConnection {
         connection?.let { if (initialized) return it }
         val conn = BundledSQLiteDriver().open(databasePath)
@@ -361,7 +363,7 @@ class SqliteDatabaseEngine(
         override fun observePendingCount(): Flow<Int> = _pendingCount.asStateFlow()
     }
 
-    private suspend inline fun <T> runDb(crossinline block: (SQLiteConnection) -> T): AppResult<T> =
+    internal suspend fun <T> runDb(block: (SQLiteConnection) -> T): AppResult<T> =
         withContext(dispatchers.io) {
             runCatching {
                 withDbLock {

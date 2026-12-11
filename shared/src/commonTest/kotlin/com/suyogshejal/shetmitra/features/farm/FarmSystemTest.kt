@@ -1,0 +1,256 @@
+package com.suyogshejal.shetmitra.features.farm
+
+import com.suyogshejal.shetmitra.core.common.AppResult
+import com.suyogshejal.shetmitra.core.common.DispatcherProvider
+import com.suyogshejal.shetmitra.core.database.AppDatabaseFoundation
+import com.suyogshejal.shetmitra.core.database.AppMetadataStore
+import com.suyogshejal.shetmitra.core.database.DatabaseConfig
+import com.suyogshejal.shetmitra.core.database.FarmStore
+import com.suyogshejal.shetmitra.core.database.InMemoryAppMetadataStore
+import com.suyogshejal.shetmitra.core.database.InMemoryFarmStore
+import com.suyogshejal.shetmitra.core.database.InMemoryPendingOperationStore
+import com.suyogshejal.shetmitra.core.database.MutexTransactionRunner
+import com.suyogshejal.shetmitra.core.database.PendingOperationStore
+import com.suyogshejal.shetmitra.core.database.TransactionRunner
+import com.suyogshejal.shetmitra.features.farm.data.FarmRepository
+import com.suyogshejal.shetmitra.features.farm.domain.AreaUnit
+import com.suyogshejal.shetmitra.features.farm.domain.ComparisonIncompatibilityReason
+import com.suyogshejal.shetmitra.features.farm.domain.ComparisonResult
+import com.suyogshejal.shetmitra.features.farm.domain.CropType
+import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
+import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
+import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
+import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
+import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
+import com.suyogshejal.shetmitra.features.farm.domain.SeasonComparisonEngine
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private class FarmTestDispatchers : DispatcherProvider {
+    override val main: CoroutineDispatcher = Dispatchers.Unconfined
+    override val io: CoroutineDispatcher = Dispatchers.Unconfined
+    override val default: CoroutineDispatcher = Dispatchers.Unconfined
+}
+
+private class FakeFarmDatabase : AppDatabaseFoundation {
+    override val config: DatabaseConfig = DatabaseConfig()
+    override val transactionRunner: TransactionRunner = MutexTransactionRunner()
+    override val metadataStore: AppMetadataStore = InMemoryAppMetadataStore()
+    override val pendingOperationStore: PendingOperationStore = InMemoryPendingOperationStore()
+    override val farmStore: FarmStore = InMemoryFarmStore()
+}
+
+class FarmSystemTest {
+
+    @Test
+    fun farmAndPlotCrudWithArchiveRestore() = runBlocking {
+        val db = FakeFarmDatabase()
+        val repo = FarmRepository(db)
+
+        val farmRes = repo.saveFarm(
+            ownerUid = "user-1",
+            name = "Shivar Farm",
+            location = "Nashik",
+            totalArea = 10.0,
+            areaUnit = AreaUnit.ACRE,
+            nowMs = 1000L,
+        )
+        assertTrue(farmRes is AppResult.Success)
+        val farm = farmRes.data
+
+        val plot1 = (repo.savePlot(farmId = farm.id, name = "Plot A", area = 4.0, areaUnit = AreaUnit.ACRE, nowMs = 1100L) as AppResult.Success).data
+        val plot2 = (repo.savePlot(farmId = farm.id, name = "Plot B", area = 6.0, areaUnit = AreaUnit.ACRE, nowMs = 1200L) as AppResult.Success).data
+        assertEquals(2, repo.observePlots(farm.id).first().size)
+        assertEquals("Plot A", plot1.name)
+        assertEquals("Plot B", plot2.name)
+
+        repo.setFarmArchived(farm.id, archived = true, nowMs = 1300L)
+        assertEquals(0, repo.observeFarms(includeArchived = false).first().size)
+        assertEquals(1, repo.observeFarms(includeArchived = true).first().size)
+
+        repo.setFarmArchived(farm.id, archived = false, nowMs = 1400L)
+        assertEquals(1, repo.observeFarms(includeArchived = false).first().size)
+        Unit
+    }
+
+    @Test
+    fun pomegranateBaharLifecyclePreservesOrchardAndHistory() = runBlocking {
+        val db = FakeFarmDatabase()
+        val repo = FarmRepository(db)
+
+        val farm = (repo.saveFarm(ownerUid = null, name = "Anar Orchard", location = "Solapur", totalArea = 5.0, areaUnit = AreaUnit.ACRE, nowMs = 1000L) as AppResult.Success).data
+        val plot = (repo.savePlot(farmId = farm.id, name = "North Block", area = 2.0, areaUnit = AreaUnit.ACRE, nowMs = 1100L) as AppResult.Success).data
+
+        val (est, bahar1) = (repo.createEstablishmentWithInitialCycle(
+            farmId = farm.id,
+            plotId = plot.id,
+            cropType = CropType.POMEGRANATE,
+            variety = "Bhagwa",
+            cultivationArea = 2.0,
+            areaUnit = AreaUnit.ACRE,
+            initialCycleTitle = "Ambe Bahar 2025",
+            nowMs = 1200L,
+        ) as AppResult.Success).data
+
+        assertEquals(LifecycleStrategy.BAHAR_CONTINUOUS, est.lifecycleStrategy)
+        assertEquals(CycleKind.BAHAR, bahar1.cycleKind)
+        assertEquals(1, bahar1.cycleNumber)
+
+        repo.addRecord(
+            FarmRecord(
+                id = "r1",
+                establishmentId = est.id,
+                cycleId = bahar1.id,
+                plotId = plot.id,
+                recordType = FarmRecordType.FERTILIZER,
+                title = "Basal NPK",
+                occurredAtEpochMs = 1300L,
+                amount = 4000.0,
+                createdAtEpochMs = 1300L,
+                updatedAtEpochMs = 1300L,
+            ),
+        )
+
+        repo.completeCycle(est, bahar1.id, nowMs = 1400L)
+        val estAfterComplete = repo.observeEstablishments(farm.id).first().first()
+        assertEquals(EstablishmentStatus.ACTIVE, estAfterComplete.status)
+
+        val bahar2 = (repo.startNextCycle(estAfterComplete, listOf(bahar1.copy(status = CycleStatus.COMPLETED)), "Mrig Bahar 2026", nowMs = 1500L) as AppResult.Success).data
+        assertEquals(CycleKind.BAHAR, bahar2.cycleKind)
+        assertEquals(2, bahar2.cycleNumber)
+        assertEquals(bahar1.id, bahar2.parentCycleId)
+        assertEquals(1, repo.observeRecords(bahar1.id).first().size)
+        Unit
+    }
+
+    @Test
+    fun sugarcanePlantCropAndRatoonLinkageAndComparisonGuards() = runBlocking {
+        val db = FakeFarmDatabase()
+        val repo = FarmRepository(db)
+
+        val farm = (repo.saveFarm(ownerUid = null, name = "Oos Farm", location = "Kolhapur", totalArea = 4.0, areaUnit = AreaUnit.ACRE, nowMs = 1000L) as AppResult.Success).data
+        val plot = (repo.savePlot(farmId = farm.id, name = "River Plot", area = 2.0, areaUnit = AreaUnit.ACRE, nowMs = 1100L) as AppResult.Success).data
+
+        val (est, plant) = (repo.createEstablishmentWithInitialCycle(
+            farmId = farm.id,
+            plotId = plot.id,
+            cropType = CropType.SUGARCANE,
+            variety = "Co 86032",
+            cultivationArea = 2.0,
+            areaUnit = AreaUnit.ACRE,
+            initialCycleTitle = "Plant Crop 2024",
+            nowMs = 1200L,
+        ) as AppResult.Success).data
+
+        assertEquals(LifecycleStrategy.PLANT_AND_RATOON, est.lifecycleStrategy)
+        assertEquals(CycleKind.PLANT_CROP, plant.cycleKind)
+        assertEquals(1, plant.cycleNumber)
+
+        val ratoon1 = (repo.startNextCycle(est, listOf(plant), "Ratoon 1", nowMs = 1300L) as AppResult.Success).data
+        val ratoon2 = (repo.startNextCycle(est, listOf(plant, ratoon1), "Ratoon 2", nowMs = 1400L) as AppResult.Success).data
+
+        assertEquals(CycleKind.RATOON, ratoon1.cycleKind)
+        assertEquals(1, ratoon1.cycleNumber)
+        assertEquals(plant.id, ratoon1.parentCycleId)
+        assertEquals(2, ratoon2.cycleNumber)
+        assertEquals(ratoon1.id, ratoon2.parentCycleId)
+
+        val mixedCompare = (repo.compareSeasons(est, listOf(plant, ratoon1)) as AppResult.Success).data
+        assertTrue(mixedCompare is ComparisonResult.Incompatible)
+        assertEquals(ComparisonIncompatibilityReason.MIXED_SUGARCANE_PLANT_AND_RATOON, mixedCompare.reason)
+
+        val ratoonCompare = (repo.compareSeasons(est, listOf(ratoon1, ratoon2)) as AppResult.Success).data
+        assertTrue(ratoonCompare is ComparisonResult.Ready)
+        Unit
+    }
+
+    @Test
+    fun seasonComparisonComputesRealMetricsAndDistinguishesMissingFromZero() = runBlocking {
+        val db = FakeFarmDatabase()
+        val repo = FarmRepository(db)
+
+        val farm = (repo.saveFarm(ownerUid = null, name = "Compare Farm", location = "Pune", totalArea = 2.0, areaUnit = AreaUnit.ACRE, nowMs = 1000L) as AppResult.Success).data
+        val plot = (repo.savePlot(farmId = farm.id, name = "Plot 1", area = 2.0, areaUnit = AreaUnit.ACRE, nowMs = 1100L) as AppResult.Success).data
+        val (est, bahar1) = (repo.createEstablishmentWithInitialCycle(
+            farmId = farm.id,
+            plotId = plot.id,
+            cropType = CropType.POMEGRANATE,
+            variety = "Bhagwa",
+            cultivationArea = 2.0,
+            areaUnit = AreaUnit.ACRE,
+            initialCycleTitle = "Bahar 1",
+            nowMs = 1200L,
+        ) as AppResult.Success).data
+        val bahar2 = (repo.startNextCycle(est, listOf(bahar1), "Bahar 2", nowMs = 1300L) as AppResult.Success).data
+
+        repo.addRecord(FarmRecord("e1", est.id, bahar1.id, plot.id, FarmRecordType.LABOUR, "Pruning", occurredAtEpochMs = 1310L, amount = 3000.0, createdAtEpochMs = 1310L, updatedAtEpochMs = 1310L))
+        repo.addRecord(FarmRecord("e2", est.id, bahar1.id, plot.id, FarmRecordType.SPRAY, "Fungicide", occurredAtEpochMs = 1320L, amount = 2000.0, createdAtEpochMs = 1320L, updatedAtEpochMs = 1320L))
+        repo.addRecord(FarmRecord("h1", est.id, bahar1.id, plot.id, FarmRecordType.HARVEST, "Batch 1", occurredAtEpochMs = 1330L, harvestKg = 1000.0, unitPrice = 80.0, createdAtEpochMs = 1330L, updatedAtEpochMs = 1330L))
+
+        // Bahar 2 has explicit 0.0 expense and no harvest yet (missing revenue/yield)
+        repo.addRecord(FarmRecord("e3", est.id, bahar2.id, plot.id, FarmRecordType.EXPENSE, "Zero check", occurredAtEpochMs = 1340L, amount = 0.0, createdAtEpochMs = 1340L, updatedAtEpochMs = 1340L))
+
+        val res = (repo.compareSeasons(est, listOf(bahar1, bahar2)) as AppResult.Success).data as ComparisonResult.Ready
+        val m1 = res.seasons[0]
+        val m2 = res.seasons[1]
+
+        assertEquals(5000.0, m1.totalExpense)
+        assertEquals(2500.0, m1.costPerAcre)
+        assertEquals(1000.0, m1.totalHarvestKg)
+        assertEquals(500.0, m1.yieldPerAcreKg)
+        assertEquals(80000.0, m1.totalRevenue)
+        assertEquals(80.0, m1.avgSellingPricePerKg)
+        assertEquals(75000.0, m1.netProfitOrLoss)
+        assertEquals(3000.0, m1.labourCost)
+        assertEquals(2000.0, m1.sprayCost)
+        assertNull(m1.fertilizerCost)
+
+        assertEquals(0.0, m2.totalExpense)
+        assertNull(m2.totalHarvestKg)
+        assertNull(m2.totalRevenue)
+        assertNull(m2.netProfitOrLoss)
+
+        val singleCycleGuard = SeasonComparisonEngine.compare(est, listOf(bahar1), emptyMap())
+        assertTrue(singleCycleGuard is ComparisonResult.Incompatible)
+        assertEquals(ComparisonIncompatibilityReason.FEWER_THAN_TWO_CYCLES, singleCycleGuard.reason)
+        Unit
+    }
+
+    @Test
+    fun customCropAndCustomVarietyPersistForReuse() = runBlocking {
+        val db = FakeFarmDatabase()
+        val repo = FarmRepository(db)
+
+        val farm = (repo.saveFarm(ownerUid = null, name = "My Farm", location = "", totalArea = 5.0, areaUnit = AreaUnit.ACRE, nowMs = 1000L) as AppResult.Success).data
+        val plot = (repo.savePlot(farmId = farm.id, name = "Main Plot", area = 5.0, areaUnit = AreaUnit.ACRE, nowMs = 1100L) as AppResult.Success).data
+
+        repo.saveCustomCrop("Dragon Fruit")
+        repo.saveCustomVariety("custom_dragon fruit", "Jumbo Red")
+
+        val (est, _) = (repo.createEstablishmentWithInitialCycle(
+            farmId = farm.id,
+            plotId = plot.id,
+            cropType = CropType.OTHER,
+            cropCatalogId = "custom_dragon fruit",
+            cropName = "Dragon Fruit",
+            variety = "Jumbo Red",
+            cultivationArea = 1.5,
+            areaUnit = AreaUnit.ACRE,
+            initialCycleTitle = "Season 1",
+            nowMs = 1200L,
+        ) as AppResult.Success).data
+
+        assertEquals("Dragon Fruit", est.cropName)
+        assertEquals("Jumbo Red", est.variety)
+        assertEquals(listOf("Dragon Fruit"), repo.getCustomCropsSnapshot())
+        assertEquals(listOf("Jumbo Red"), repo.getCustomVarietiesSnapshot("custom_dragon fruit"))
+        Unit
+    }
+}

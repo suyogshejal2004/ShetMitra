@@ -13,7 +13,9 @@ import com.suyogshejal.shetmitra.core.common.DispatcherProvider
 import com.suyogshejal.shetmitra.core.database.AppDatabaseFoundation
 import com.suyogshejal.shetmitra.core.database.AppMetadataStore
 import com.suyogshejal.shetmitra.core.database.DatabaseConfig
+import com.suyogshejal.shetmitra.core.database.FarmStore
 import com.suyogshejal.shetmitra.core.database.InMemoryAppMetadataStore
+import com.suyogshejal.shetmitra.core.database.InMemoryFarmStore
 import com.suyogshejal.shetmitra.core.database.InMemoryPendingOperationStore
 import com.suyogshejal.shetmitra.core.database.MutexTransactionRunner
 import com.suyogshejal.shetmitra.core.database.PendingOperationStore
@@ -41,6 +43,7 @@ private class FakeDatabase : AppDatabaseFoundation {
     override val transactionRunner: TransactionRunner = MutexTransactionRunner()
     override val metadataStore: AppMetadataStore = InMemoryAppMetadataStore()
     override val pendingOperationStore: PendingOperationStore = InMemoryPendingOperationStore()
+    override val farmStore: FarmStore = InMemoryFarmStore()
 }
 
 private class FakeAuthGateway(

@@ -1,0 +1,552 @@
+package com.suyogshejal.shetmitra.features.farm.ui
+
+import com.suyogshejal.shetmitra.core.common.AppError
+import com.suyogshejal.shetmitra.core.common.AppResult
+import com.suyogshejal.shetmitra.core.common.BaseViewModel
+import com.suyogshejal.shetmitra.core.common.DispatcherProvider
+import com.suyogshejal.shetmitra.core.common.createDispatcherProvider
+import com.suyogshejal.shetmitra.features.farm.data.FarmRepository
+import com.suyogshejal.shetmitra.features.farm.domain.AreaUnit
+import com.suyogshejal.shetmitra.features.farm.domain.ComparisonResult
+import com.suyogshejal.shetmitra.features.farm.domain.CropEstablishment
+import com.suyogshejal.shetmitra.features.farm.domain.CropType
+import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
+import com.suyogshejal.shetmitra.features.farm.domain.Farm
+import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
+import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
+import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+data class FarmUiState(
+    val includeArchivedFarms: Boolean = false,
+    val farms: List<Farm> = emptyList(),
+    val selectedFarmId: String? = null,
+    val plots: List<LandPlot> = emptyList(),
+    val establishments: List<CropEstablishment> = emptyList(),
+    val selectedEstablishmentId: String? = null,
+    val cycles: List<ProductionCycle> = emptyList(),
+    val selectedCycleId: String? = null,
+    val records: List<FarmRecord> = emptyList(),
+    val comparisonSelectedCycleIds: Set<String> = emptySet(),
+    val comparisonResult: ComparisonResult? = null,
+    val isSubmitting: Boolean = false,
+    val error: AppError? = null,
+    val customCrops: List<String> = emptyList(),
+    val customVarietiesByCrop: Map<String, List<String>> = emptyMap(),
+    val wizardSavedEstablishmentId: String? = null,
+    val farmSetupSkipped: Boolean = false,
+) {
+    val selectedFarm: Farm? get() = farms.firstOrNull { it.id == selectedFarmId }
+    val selectedEstablishment: CropEstablishment? get() = establishments.firstOrNull { it.id == selectedEstablishmentId }
+    val selectedCycle: ProductionCycle? get() = cycles.firstOrNull { it.id == selectedCycleId }
+}
+
+sealed interface FarmUiEvent {
+    data class SetIncludeArchivedFarms(val include: Boolean) : FarmUiEvent
+    data class SelectFarm(val farmId: String) : FarmUiEvent
+    data class SaveFarm(
+        val existingId: String? = null,
+        val ownerUid: String?,
+        val name: String,
+        val location: String,
+        val totalArea: Double,
+        val areaUnit: AreaUnit,
+        val notes: String = "",
+    ) : FarmUiEvent
+    data class SetFarmArchived(val farmId: String, val archived: Boolean) : FarmUiEvent
+    data class SavePlot(
+        val existingId: String? = null,
+        val farmId: String,
+        val name: String,
+        val area: Double,
+        val areaUnit: AreaUnit,
+        val soilType: String = "",
+        val notes: String = "",
+    ) : FarmUiEvent
+    data class CreateEstablishment(
+        val farmId: String,
+        val plotId: String,
+        val cropType: CropType,
+        val variety: String,
+        val cultivationArea: Double,
+        val areaUnit: AreaUnit,
+        val initialCycleTitle: String,
+        val notes: String = "",
+    ) : FarmUiEvent
+    data class SelectEstablishment(val establishmentId: String) : FarmUiEvent
+    data class SelectCycle(val cycleId: String) : FarmUiEvent
+    data class StartNextCycle(val title: String) : FarmUiEvent
+    data class CompleteCycle(val cycleId: String) : FarmUiEvent
+    data class AddRecord(
+        val recordType: FarmRecordType,
+        val title: String,
+        val notes: String = "",
+        val amount: Double? = null,
+        val quantity: Double? = null,
+        val unit: String? = null,
+        val harvestKg: Double? = null,
+        val unitPrice: Double? = null,
+        val labourCount: Int? = null,
+        val wageAmount: Double? = null,
+        val photoUri: String? = null,
+    ) : FarmUiEvent
+    data class ToggleComparisonCycle(val cycleId: String) : FarmUiEvent
+    data object RunComparison : FarmUiEvent
+    data object ClearError : FarmUiEvent
+    data object SkipFarmSetup : FarmUiEvent
+    data object ResetWizardState : FarmUiEvent
+    data class LoadCustomVarieties(val cropKey: String) : FarmUiEvent
+    data class SubmitCropWizard(
+        val ownerUid: String?,
+        val defaultFarmName: String,
+        val defaultPlotName: String,
+        val cropType: CropType,
+        val cropCatalogId: String,
+        val cropName: String,
+        val isCustomCrop: Boolean,
+        val variety: String,
+        val isCustomVariety: Boolean,
+        val cultivationArea: Double,
+        val areaUnit: AreaUnit,
+        val plantedAtEpochMs: Long,
+        val initialCycleTitle: String,
+    ) : FarmUiEvent
+}
+
+sealed interface FarmUiEffect {
+    data object Saved : FarmUiEffect
+}
+
+class FarmViewModel(
+    private val repository: FarmRepository,
+    dispatchers: DispatcherProvider = createDispatcherProvider(),
+) : BaseViewModel<FarmUiState, FarmUiEvent, FarmUiEffect>(
+    initialState = FarmUiState(),
+    dispatchers = dispatchers,
+) {
+    private var farmsJob: Job? = null
+    private var farmDetailJob: Job? = null
+    private var establishmentsJob: Job? = null
+    private var cyclesJob: Job? = null
+    private var recordsJob: Job? = null
+
+    init {
+        observeFarms(includeArchived = false)
+        loadCustomCrops()
+    }
+
+    override fun onEvent(event: FarmUiEvent) {
+        when (event) {
+            is FarmUiEvent.SetIncludeArchivedFarms -> {
+                updateState { copy(includeArchivedFarms = event.include) }
+                observeFarms(event.include)
+            }
+            is FarmUiEvent.SelectFarm -> selectFarm(event.farmId)
+            is FarmUiEvent.SaveFarm -> saveFarm(event)
+            is FarmUiEvent.SetFarmArchived -> setFarmArchived(event.farmId, event.archived)
+            is FarmUiEvent.SavePlot -> savePlot(event)
+            is FarmUiEvent.CreateEstablishment -> createEstablishment(event)
+            is FarmUiEvent.SelectEstablishment -> selectEstablishment(event.establishmentId)
+            is FarmUiEvent.SelectCycle -> selectCycle(event.cycleId)
+            is FarmUiEvent.StartNextCycle -> startNextCycle(event.title)
+            is FarmUiEvent.CompleteCycle -> completeCycle(event.cycleId)
+            is FarmUiEvent.AddRecord -> addRecord(event)
+            is FarmUiEvent.ToggleComparisonCycle -> toggleComparisonCycle(event.cycleId)
+            FarmUiEvent.RunComparison -> runComparison()
+            FarmUiEvent.ClearError -> updateState { copy(error = null) }
+            FarmUiEvent.SkipFarmSetup -> updateState { copy(farmSetupSkipped = true) }
+            FarmUiEvent.ResetWizardState -> updateState { copy(wizardSavedEstablishmentId = null, error = null) }
+            is FarmUiEvent.LoadCustomVarieties -> loadCustomVarieties(event.cropKey)
+            is FarmUiEvent.SubmitCropWizard -> submitCropWizard(event)
+        }
+    }
+
+    private fun observeFarms(includeArchived: Boolean) {
+        farmsJob?.cancel()
+        farmsJob = launchSafely(
+            onError = { err -> updateState { copy(error = err) } },
+        ) {
+            repository.observeFarms(includeArchived).collectLatest { farms ->
+                val currentId = state.value.selectedFarmId
+                updateState { copy(farms = farms) }
+                if (currentId == null && farms.isNotEmpty()) {
+                    selectFarm(farms.first().id)
+                }
+            }
+        }
+    }
+
+    private fun selectFarm(farmId: String) {
+        updateState {
+            copy(
+                selectedFarmId = farmId,
+                plots = emptyList(),
+                establishments = emptyList(),
+                selectedEstablishmentId = null,
+                cycles = emptyList(),
+                selectedCycleId = null,
+                records = emptyList(),
+                comparisonSelectedCycleIds = emptySet(),
+                comparisonResult = null,
+            )
+        }
+        farmDetailJob?.cancel()
+        farmDetailJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            repository.observePlots(farmId).collectLatest { plots ->
+                updateState { copy(plots = plots) }
+            }
+        }
+        establishmentsJob?.cancel()
+        establishmentsJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            repository.observeEstablishments(farmId).collectLatest { establishments ->
+                updateState { copy(establishments = establishments) }
+            }
+        }
+    }
+
+    private fun selectEstablishment(establishmentId: String) {
+        updateState {
+            copy(
+                selectedEstablishmentId = establishmentId,
+                cycles = emptyList(),
+                selectedCycleId = null,
+                records = emptyList(),
+                comparisonSelectedCycleIds = emptySet(),
+                comparisonResult = null,
+            )
+        }
+        cyclesJob?.cancel()
+        cyclesJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            repository.observeCycles(establishmentId).collectLatest { cycles ->
+                val currentSelected = state.value.selectedCycleId
+                val nextSelected = when {
+                    currentSelected != null && cycles.any { it.id == currentSelected } -> currentSelected
+                    else -> cycles.firstOrNull { it.status == CycleStatus.ACTIVE }?.id ?: cycles.firstOrNull()?.id
+                }
+                val defaultComparison = if (state.value.comparisonSelectedCycleIds.isEmpty() && cycles.size >= 2) {
+                    val est = state.value.selectedEstablishment
+                    val eligible = if (est?.cropType == CropType.SUGARCANE) {
+                        val ratoons = cycles.filter { it.cycleKind == com.suyogshejal.shetmitra.features.farm.domain.CycleKind.RATOON }
+                        if (ratoons.size >= 2) ratoons else cycles
+                    } else {
+                        cycles
+                    }
+                    eligible.take(2).map { it.id }.toSet()
+                } else {
+                    state.value.comparisonSelectedCycleIds
+                }
+                updateState {
+                    copy(
+                        cycles = cycles,
+                        selectedCycleId = nextSelected,
+                        comparisonSelectedCycleIds = defaultComparison,
+                    )
+                }
+                if (nextSelected != null && nextSelected != currentSelected) {
+                    observeCycleRecords(nextSelected)
+                }
+            }
+        }
+    }
+
+    private fun selectCycle(cycleId: String) {
+        updateState { copy(selectedCycleId = cycleId) }
+        observeCycleRecords(cycleId)
+    }
+
+    private fun observeCycleRecords(cycleId: String) {
+        recordsJob?.cancel()
+        recordsJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            repository.observeRecords(cycleId).collectLatest { records ->
+                updateState { copy(records = records) }
+            }
+        }
+    }
+
+    private fun saveFarm(event: FarmUiEvent.SaveFarm) {
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.saveFarm(
+                existingId = event.existingId,
+                ownerUid = event.ownerUid,
+                name = event.name,
+                location = event.location,
+                totalArea = event.totalArea,
+                areaUnit = event.areaUnit,
+                notes = event.notes,
+                nowMs = currentEpochMillis(),
+            )) {
+                is AppResult.Success -> {
+                    updateState { copy(isSubmitting = false, selectedFarmId = res.data.id) }
+                    sendEffect(FarmUiEffect.Saved)
+                }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun setFarmArchived(farmId: String, archived: Boolean) {
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.setFarmArchived(farmId, archived, currentEpochMillis())) {
+                is AppResult.Success -> updateState { copy(isSubmitting = false) }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun savePlot(event: FarmUiEvent.SavePlot) {
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.savePlot(
+                existingId = event.existingId,
+                farmId = event.farmId,
+                name = event.name,
+                area = event.area,
+                areaUnit = event.areaUnit,
+                soilType = event.soilType,
+                notes = event.notes,
+                nowMs = currentEpochMillis(),
+            )) {
+                is AppResult.Success -> {
+                    updateState { copy(isSubmitting = false) }
+                    sendEffect(FarmUiEffect.Saved)
+                }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun createEstablishment(event: FarmUiEvent.CreateEstablishment) {
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.createEstablishmentWithInitialCycle(
+                farmId = event.farmId,
+                plotId = event.plotId,
+                cropType = event.cropType,
+                variety = event.variety,
+                cultivationArea = event.cultivationArea,
+                areaUnit = event.areaUnit,
+                initialCycleTitle = event.initialCycleTitle,
+                notes = event.notes,
+                nowMs = currentEpochMillis(),
+            )) {
+                is AppResult.Success -> {
+                    val (est, cycle) = res.data
+                    updateState {
+                        copy(
+                            isSubmitting = false,
+                            selectedEstablishmentId = est.id,
+                            selectedCycleId = cycle.id,
+                        )
+                    }
+                    selectEstablishment(est.id)
+                    sendEffect(FarmUiEffect.Saved)
+                }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun startNextCycle(title: String) {
+        val est = state.value.selectedEstablishment ?: return
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.startNextCycle(
+                establishment = est,
+                existingCycles = state.value.cycles,
+                title = title,
+                nowMs = currentEpochMillis(),
+            )) {
+                is AppResult.Success -> {
+                    updateState { copy(isSubmitting = false, selectedCycleId = res.data.id) }
+                    observeCycleRecords(res.data.id)
+                    sendEffect(FarmUiEffect.Saved)
+                }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun completeCycle(cycleId: String) {
+        val est = state.value.selectedEstablishment ?: return
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.completeCycle(est, cycleId, currentEpochMillis())) {
+                is AppResult.Success -> updateState { copy(isSubmitting = false) }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun addRecord(event: FarmUiEvent.AddRecord) {
+        val est = state.value.selectedEstablishment ?: return
+        val cycleId = state.value.selectedCycleId ?: return
+        val now = currentEpochMillis()
+        val record = FarmRecord(
+            id = "rec_${now}_${state.value.records.size + 1}",
+            establishmentId = est.id,
+            cycleId = cycleId,
+            plotId = est.plotId,
+            recordType = event.recordType,
+            title = event.title.trim(),
+            notes = event.notes.trim(),
+            occurredAtEpochMs = now,
+            amount = event.amount,
+            quantity = event.quantity,
+            unit = event.unit?.trim()?.takeIf { it.isNotEmpty() },
+            harvestKg = event.harvestKg,
+            unitPrice = event.unitPrice,
+            labourCount = event.labourCount,
+            wageAmount = event.wageAmount,
+            photoUri = event.photoUri?.trim()?.takeIf { it.isNotEmpty() },
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now,
+        )
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.addRecord(record)) {
+                is AppResult.Success -> {
+                    updateState { copy(isSubmitting = false) }
+                    sendEffect(FarmUiEffect.Saved)
+                }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun toggleComparisonCycle(cycleId: String) {
+        updateState {
+            val updated = if (cycleId in comparisonSelectedCycleIds) {
+                comparisonSelectedCycleIds - cycleId
+            } else {
+                comparisonSelectedCycleIds + cycleId
+            }
+            copy(comparisonSelectedCycleIds = updated)
+        }
+    }
+
+    private fun runComparison() {
+        val est = state.value.selectedEstablishment ?: return
+        val selected = state.value.cycles.filter { it.id in state.value.comparisonSelectedCycleIds }
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.compareSeasons(est, selected)) {
+                is AppResult.Success -> updateState { copy(isSubmitting = false, comparisonResult = res.data) }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun loadCustomCrops() {
+        launchSafely {
+            val crops = repository.getCustomCropsSnapshot()
+            updateState { copy(customCrops = crops) }
+        }
+    }
+
+    private fun loadCustomVarieties(cropKey: String) {
+        launchSafely {
+            val varieties = repository.getCustomVarietiesSnapshot(cropKey)
+            updateState {
+                copy(customVarietiesByCrop = customVarietiesByCrop + (cropKey to varieties))
+            }
+        }
+    }
+
+    private fun submitCropWizard(event: FarmUiEvent.SubmitCropWizard) {
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            val now = currentEpochMillis()
+
+            // Ensure a farm exists (if user skipped progressive setup)
+            var farmId = state.value.selectedFarmId ?: state.value.farms.firstOrNull()?.id
+            if (farmId == null) {
+                val farmRes = repository.saveFarm(
+                    ownerUid = event.ownerUid,
+                    name = event.defaultFarmName,
+                    location = "",
+                    totalArea = event.cultivationArea.coerceAtLeast(1.0),
+                    areaUnit = event.areaUnit,
+                    nowMs = now,
+                )
+                when (farmRes) {
+                    is AppResult.Error -> {
+                        updateState { copy(isSubmitting = false, error = farmRes.error) }
+                        return@launchSafely
+                    }
+                    is AppResult.Success -> {
+                        farmId = farmRes.data.id
+                        selectFarm(farmId)
+                    }
+                }
+            }
+
+            // Ensure a plot exists on the farm
+            var plotId = state.value.plots.firstOrNull()?.id
+            if (plotId == null) {
+                val plotRes = repository.savePlot(
+                    farmId = farmId,
+                    name = event.defaultPlotName,
+                    area = event.cultivationArea.coerceAtLeast(1.0),
+                    areaUnit = event.areaUnit,
+                    nowMs = now,
+                )
+                when (plotRes) {
+                    is AppResult.Error -> {
+                        updateState { copy(isSubmitting = false, error = plotRes.error) }
+                        return@launchSafely
+                    }
+                    is AppResult.Success -> plotId = plotRes.data.id
+                }
+            }
+
+            if (event.isCustomCrop) {
+                repository.saveCustomCrop(event.cropName)
+            }
+            if (event.isCustomVariety && event.variety.isNotBlank()) {
+                repository.saveCustomVariety(event.cropCatalogId, event.variety)
+            }
+
+            when (val res = repository.createEstablishmentWithInitialCycle(
+                farmId = farmId,
+                plotId = plotId,
+                cropType = event.cropType,
+                cropCatalogId = event.cropCatalogId,
+                cropName = event.cropName,
+                variety = event.variety,
+                cultivationArea = event.cultivationArea,
+                areaUnit = event.areaUnit,
+                initialCycleTitle = event.initialCycleTitle,
+                plantedAtEpochMs = event.plantedAtEpochMs,
+                nowMs = now,
+            )) {
+                is AppResult.Success -> {
+                    val (est, cycle) = res.data
+                    val updatedCustomCrops = repository.getCustomCropsSnapshot()
+                    val updatedCustomVars = repository.getCustomVarietiesSnapshot(event.cropCatalogId)
+                    updateState {
+                        copy(
+                            isSubmitting = false,
+                            selectedEstablishmentId = est.id,
+                            selectedCycleId = cycle.id,
+                            wizardSavedEstablishmentId = est.id,
+                            customCrops = updatedCustomCrops,
+                            customVarietiesByCrop = customVarietiesByCrop + (event.cropCatalogId to updatedCustomVars),
+                        )
+                    }
+                    selectEstablishment(est.id)
+                    sendEffect(FarmUiEffect.Saved)
+                }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalTime::class)
+    private fun currentEpochMillis(): Long = Clock.System.now().toEpochMilliseconds()
+}
