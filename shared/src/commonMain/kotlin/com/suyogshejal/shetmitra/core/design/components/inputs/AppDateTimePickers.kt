@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.suyogshejal.shetmitra.core.design.components.buttons.PrimaryButton
 import com.suyogshejal.shetmitra.core.design.components.buttons.TextButton
 import com.suyogshejal.shetmitra.core.design.components.dialogs.CustomDialog
@@ -84,7 +86,17 @@ fun AppDatePickerField(
                 )
             },
         ) {
-            DatePicker(state = state)
+            DatePicker(
+                state = state,
+                title = {
+                    Text(
+                        text = label,
+                        style = AppTheme.typography.label,
+                        color = AppTheme.colors.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
+                    )
+                },
+            )
         }
     }
 }

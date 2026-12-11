@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Scaffold
@@ -31,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,12 +46,15 @@ import com.suyogshejal.shetmitra.core.design.components.buttons.OutlinedButton
 import com.suyogshejal.shetmitra.core.design.components.buttons.PrimaryButton
 import com.suyogshejal.shetmitra.core.design.components.buttons.TextButton
 import com.suyogshejal.shetmitra.core.design.components.cards.OutlinedCard
+import com.suyogshejal.shetmitra.core.design.components.common.StatusBadge
+import com.suyogshejal.shetmitra.core.design.components.common.StatusTone
 import com.suyogshejal.shetmitra.core.design.components.dialogs.ConfirmationDialog
 import com.suyogshejal.shetmitra.core.design.components.feedback.ErrorMessage
 import com.suyogshejal.shetmitra.core.design.components.feedback.SuccessMessage
 import com.suyogshejal.shetmitra.core.design.components.feedback.WarningMessage
 import com.suyogshejal.shetmitra.core.design.components.icons.AppGlyph
 import com.suyogshejal.shetmitra.core.design.components.icons.AppGlyphKind
+import com.suyogshejal.shetmitra.core.design.components.inputs.AppDatePickerField
 import com.suyogshejal.shetmitra.core.design.components.inputs.AppNumberField
 import com.suyogshejal.shetmitra.core.design.components.inputs.AppTextField
 import com.suyogshejal.shetmitra.core.design.components.selection.FilterChip
@@ -63,6 +68,7 @@ import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CropVisualKind
 import com.suyogshejal.shetmitra.localization.AppLanguage
 import com.suyogshejal.shetmitra.localization.LocaleFormatter
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import shetmitra.shared.generated.resources.Res
 import shetmitra.shared.generated.resources.action_cancel
@@ -93,9 +99,11 @@ import shetmitra.shared.generated.resources.wizard_discard_confirm
 import shetmitra.shared.generated.resources.wizard_discard_desc
 import shetmitra.shared.generated.resources.wizard_discard_title
 import shetmitra.shared.generated.resources.wizard_edit
+import shetmitra.shared.generated.resources.wizard_initial_cycle_label
 import shetmitra.shared.generated.resources.wizard_keep_editing
 import shetmitra.shared.generated.resources.wizard_new_crop_step
 import shetmitra.shared.generated.resources.wizard_next
+import shetmitra.shared.generated.resources.wizard_not_specified
 import shetmitra.shared.generated.resources.wizard_open_workspace
 import shetmitra.shared.generated.resources.wizard_other_crop
 import shetmitra.shared.generated.resources.wizard_other_variety
@@ -143,9 +151,12 @@ fun AddCropWizardScreen(
 
     var areaText by remember { mutableStateOf("") }
     var areaUnit by remember { mutableStateOf(uiState.selectedFarm?.areaUnit ?: AreaUnit.ACRE) }
-    var plantYear by remember { mutableIntStateOf(2026) }
-    var plantMonth by remember { mutableIntStateOf(12) }
-    var plantDay by remember { mutableIntStateOf(11) }
+    var plantedDateMillis by remember {
+        mutableLongStateOf(
+            @OptIn(kotlin.time.ExperimentalTime::class)
+            kotlin.time.Clock.System.now().toEpochMilliseconds(),
+        )
+    }
     var areaValidationError by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
@@ -180,6 +191,7 @@ fun AddCropWizardScreen(
     val resolvedCropType = if (isOtherCropSelected) CropType.OTHER else (selectedCatalogItem?.cropType ?: CropType.OTHER)
     val resolvedCatalogId = if (isOtherCropSelected) "custom_${customCropName.trim().lowercase()}" else (selectedCatalogItem?.id ?: "other")
     val resolvedVisualKind = if (isOtherCropSelected) CropVisualKind.CUSTOM else (selectedCatalogItem?.visualKind ?: CropVisualKind.CUSTOM)
+    val resolvedImageRes = if (isOtherCropSelected) null else selectedCatalogItem?.imageRes
     val resolvedVariety = if (isOtherVarietySelected) customVarietyName.trim() else selectedVariety.orEmpty()
 
     val hasUnsavedInput = areaText.isNotBlank() || isOtherCropSelected && customCropName.isNotBlank() || step > 1
@@ -256,7 +268,7 @@ fun AddCropWizardScreen(
                                                     isCustomVariety = isOtherVarietySelected,
                                                     cultivationArea = parsedArea,
                                                     areaUnit = areaUnit,
-                                                    plantedAtEpochMs = approxDateToEpochMillis(plantYear, plantMonth, plantDay),
+                                                    plantedAtEpochMs = plantedDateMillis,
                                                     initialCycleTitle = initialCycleTitle,
                                                 ),
                                             )
@@ -384,6 +396,7 @@ fun AddCropWizardScreen(
                                 cropName = resolvedCropName,
                                 cropEnglishName = if (isOtherCropSelected) "" else selectedCatalogItem?.englishName.orEmpty(),
                                 visualKind = resolvedVisualKind,
+                                imageRes = resolvedImageRes,
                                 varieties = selectedCatalogItem?.varieties.orEmpty(),
                                 customVarieties = uiState.customVarietiesByCrop[resolvedCatalogId].orEmpty(),
                                 search = varietySearch,
@@ -412,36 +425,35 @@ fun AddCropWizardScreen(
                                 onAreaUnitChange = { areaUnit = it },
                                 areaValidationError = areaValidationError,
                                 farmAreaAcres = uiState.selectedFarm?.let { it.areaUnit.toAcres(it.totalArea) },
-                                year = plantYear,
-                                month = plantMonth,
-                                day = plantDay,
+                                plantedDateMillis = plantedDateMillis,
                                 language = language,
-                                onDateChange = { y, m, d ->
-                                    plantYear = y
-                                    plantMonth = m
-                                    plantDay = d
-                                },
+                                onDateSelected = { plantedDateMillis = it },
                             )
-                            4 -> WizardStep4Review(
-                                cropName = resolvedCropName,
-                                visualKind = resolvedVisualKind,
-                                variety = resolvedVariety,
-                                area = parsedArea,
-                                areaUnit = areaUnit,
-                                plantedDateText = LocaleFormatter.formatDate(plantYear, plantMonth, plantDay, language),
-                                cycleLabel = when (resolvedCropType) {
-                                    CropType.POMEGRANATE -> defaultBahar
-                                    CropType.SUGARCANE -> defaultPlant
-                                    CropType.OTHER -> defaultSeason
-                                },
-                                language = language,
-                                error = uiState.error,
-                                onEditStep = { target -> step = target },
-                            )
+                            4 -> {
+                                val (pYear, pMonth, pDay) = epochMillisToCivilDate(plantedDateMillis)
+                                WizardStep4Review(
+                                    cropName = resolvedCropName,
+                                    visualKind = resolvedVisualKind,
+                                    imageRes = resolvedImageRes,
+                                    variety = resolvedVariety,
+                                    area = parsedArea,
+                                    areaUnit = areaUnit,
+                                    plantedDateText = LocaleFormatter.formatDate(pYear, pMonth, pDay, language),
+                                    cycleLabel = when (resolvedCropType) {
+                                        CropType.POMEGRANATE -> defaultBahar
+                                        CropType.SUGARCANE -> defaultPlant
+                                        CropType.OTHER -> defaultSeason
+                                    },
+                                    language = language,
+                                    error = uiState.error,
+                                    onEditStep = { target -> step = target },
+                                )
+                            }
                             5 -> WizardStep5Success(
                                 cropName = resolvedCropName,
                                 variety = resolvedVariety,
                                 visualKind = resolvedVisualKind,
+                                imageRes = resolvedImageRes,
                                 area = parsedArea,
                                 areaUnit = areaUnit,
                                 language = language,
@@ -504,11 +516,8 @@ private fun WizardStep1SelectCrop(
 
     val popular = CropCatalog.items.filter { it.isPopular }
     val filtered = CropCatalog.items.filter { item ->
-        if (q.isEmpty()) true
-        else {
-            val local = localizedNames[item.id].orEmpty()
-            local.contains(q, ignoreCase = true) || item.englishName.contains(q, ignoreCase = true)
-        }
+        val local = localizedNames[item.id].orEmpty()
+        CropCatalog.matchesQuery(item, local, q)
     }
 
     AppTextField(
@@ -549,7 +558,7 @@ private fun WizardStep1SelectCrop(
                             .clickable { onSelectCatalogItem(item) },
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            CropArtwork(kind = item.visualKind, modifier = Modifier.fillMaxSize())
+                            CropArtwork(kind = item.visualKind, imageRes = item.imageRes, contentDescription = primaryName, modifier = Modifier.fillMaxSize())
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -659,6 +668,8 @@ private fun WizardStep1SelectCrop(
             ) {
                 CropArtwork(
                     kind = catalogItem?.visualKind ?: CropVisualKind.CUSTOM,
+                    imageRes = catalogItem?.imageRes,
+                    contentDescription = name,
                     modifier = Modifier.size(44.dp),
                     shape = AppTheme.shapes.smallControl,
                 )
@@ -731,6 +742,7 @@ private fun WizardStep2SelectVariety(
     cropName: String,
     cropEnglishName: String,
     visualKind: CropVisualKind,
+    imageRes: DrawableResource?,
     varieties: List<com.suyogshejal.shetmitra.features.farm.domain.CropVarietyOption>,
     customVarieties: List<String>,
     search: String,
@@ -757,6 +769,8 @@ private fun WizardStep2SelectVariety(
         ) {
             CropArtwork(
                 kind = visualKind,
+                imageRes = imageRes,
+                contentDescription = cropName,
                 modifier = Modifier.size(52.dp),
                 shape = AppTheme.shapes.smallControl,
             )
@@ -793,6 +807,8 @@ private fun WizardStep2SelectVariety(
         leadingIcon = { AppGlyph(kind = AppGlyphKind.SEARCH) },
     )
 
+    val localizedVarieties = varieties.associate { it.id to stringResource(it.nameRes) }
+
     val popularVarieties = varieties.filter { it.isPopular }
     if (popularVarieties.isNotEmpty() && q.isEmpty()) {
         Text(
@@ -805,17 +821,21 @@ private fun WizardStep2SelectVariety(
             horizontalArrangement = Arrangement.spacedBy(spacing.xs),
         ) {
             popularVarieties.forEach { v ->
+                val vLabel = localizedVarieties[v.id] ?: v.englishName
                 FilterChip(
-                    label = v.name,
-                    selected = !isOtherVarietySelected && selectedVariety == v.name,
-                    onClick = { onSelectVariety(v.name) },
+                    label = vLabel,
+                    selected = !isOtherVarietySelected && selectedVariety == vLabel,
+                    onClick = { onSelectVariety(vLabel) },
                 )
             }
         }
     }
 
-    val filteredCatalog = varieties.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
-    val filteredCustom = customVarieties.filter { q.isEmpty() || it.contains(q, ignoreCase = true) }
+    val filteredCatalog = varieties.filter { v ->
+        val vLabel = localizedVarieties[v.id] ?: v.englishName
+        CropCatalog.matchesVarietyOption(vLabel, v, q)
+    }
+    val filteredCustom = customVarieties.filter { CropCatalog.matchesVarietyQuery(it, q) }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -834,12 +854,15 @@ private fun WizardStep2SelectVariety(
     }
 
     filteredCatalog.forEach { v ->
-        val isSelected = !isOtherVarietySelected && selectedVariety == v.name
+        val vLabel = localizedVarieties[v.id] ?: v.englishName
+        val secondary = if (!vLabel.equals(v.englishName, ignoreCase = true)) v.englishName else null
+        val isSelected = !isOtherVarietySelected && selectedVariety == vLabel
         VarietyRowCard(
-            name = v.name,
+            name = vLabel,
+            secondaryName = secondary,
             durationDays = v.durationDays,
             selected = isSelected,
-            onClick = { onSelectVariety(v.name) },
+            onClick = { onSelectVariety(vLabel) },
         )
     }
 
@@ -847,6 +870,7 @@ private fun WizardStep2SelectVariety(
         val isSelected = !isOtherVarietySelected && selectedVariety == customName
         VarietyRowCard(
             name = customName,
+            secondaryName = null,
             durationDays = null,
             selected = isSelected,
             onClick = { onSelectVariety(customName) },
@@ -902,6 +926,7 @@ private fun WizardStep2SelectVariety(
 @Composable
 private fun VarietyRowCard(
     name: String,
+    secondaryName: String?,
     durationDays: Int?,
     selected: Boolean,
     onClick: () -> Unit,
@@ -926,11 +951,15 @@ private fun VarietyRowCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 Text(text = name, style = typography.title, color = colors.onSurface)
-                if (durationDays != null) {
+                val subtitle = listOfNotNull(
+                    secondaryName,
+                    durationDays?.let { stringResource(Res.string.wizard_approx_days, it) },
+                ).joinToString(" • ")
+                if (subtitle.isNotBlank()) {
                     Text(
-                        text = stringResource(Res.string.wizard_approx_days, durationDays),
+                        text = subtitle,
                         style = typography.caption,
                         color = colors.onSurfaceVariant,
                     )
@@ -949,15 +978,11 @@ private fun WizardStep3PlantingDetails(
     onAreaUnitChange: (AreaUnit) -> Unit,
     areaValidationError: Boolean,
     farmAreaAcres: Double?,
-    year: Int,
-    month: Int,
-    day: Int,
+    plantedDateMillis: Long,
     language: AppLanguage,
-    onDateChange: (Int, Int, Int) -> Unit,
+    onDateSelected: (Long) -> Unit,
 ) {
     val spacing = AppTheme.spacing
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
 
     AppNumberField(
         value = areaText,
@@ -991,111 +1016,22 @@ private fun WizardStep3PlantingDetails(
         )
     }
 
-    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(Res.string.wizard_planting_date),
-                    style = typography.label,
-                    color = colors.onSurface,
-                )
-                Text(
-                    text = LocaleFormatter.formatDate(year, month, day, language),
-                    style = typography.title,
-                    color = colors.primary,
-                )
-            }
-            val maxDay = maxDayOfMonth(year, month)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                DateStepper(
-                    label = stringResource(Res.string.date_day),
-                    value = day,
-                    onDecrement = {
-                        val nextDay = if (day > 1) day - 1 else maxDay
-                        onDateChange(year, month, nextDay)
-                    },
-                    onIncrement = {
-                        val nextDay = if (day < maxDay) day + 1 else 1
-                        onDateChange(year, month, nextDay)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                DateStepper(
-                    label = stringResource(Res.string.date_month),
-                    value = month,
-                    onDecrement = {
-                        val nextMonth = if (month > 1) month - 1 else 12
-                        onDateChange(year, nextMonth, day.coerceAtMost(maxDayOfMonth(year, nextMonth)))
-                    },
-                    onIncrement = {
-                        val nextMonth = if (month < 12) month + 1 else 1
-                        onDateChange(year, nextMonth, day.coerceAtMost(maxDayOfMonth(year, nextMonth)))
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                DateStepper(
-                    label = stringResource(Res.string.date_year),
-                    value = year,
-                    onDecrement = {
-                        val nextYear = (year - 1).coerceAtLeast(2000)
-                        onDateChange(nextYear, month, day.coerceAtMost(maxDayOfMonth(nextYear, month)))
-                    },
-                    onIncrement = {
-                        val nextYear = (year + 1).coerceAtMost(2035)
-                        onDateChange(nextYear, month, day.coerceAtMost(maxDayOfMonth(nextYear, month)))
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DateStepper(
-    label: String,
-    value: Int,
-    onDecrement: () -> Unit,
-    onIncrement: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AppTheme.colors
-    val spacing = AppTheme.spacing
-    Column(
-        modifier = modifier
-            .clip(AppTheme.shapes.smallControl)
-            .background(colors.surfaceVariant.copy(alpha = 0.5f))
-            .padding(spacing.xs),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(spacing.xxs),
-    ) {
-        Text(text = label, style = AppTheme.typography.caption, color = colors.onSurfaceVariant)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-        ) {
-            IconButton(onClick = onDecrement, modifier = Modifier.size(32.dp)) {
-                AppGlyph(kind = AppGlyphKind.MINUS, size = 16.dp)
-            }
-            Text(text = value.toString(), style = AppTheme.typography.title, color = colors.onSurface)
-            IconButton(onClick = onIncrement, modifier = Modifier.size(32.dp)) {
-                AppGlyph(kind = AppGlyphKind.ADD, size = 16.dp)
-            }
-        }
-    }
+    val (year, month, day) = epochMillisToCivilDate(plantedDateMillis)
+    AppDatePickerField(
+        label = stringResource(Res.string.wizard_planting_date),
+        formattedDate = LocaleFormatter.formatDate(year, month, day, language),
+        initialSelectedMillis = plantedDateMillis,
+        onDateSelected = onDateSelected,
+        required = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
 private fun WizardStep4Review(
     cropName: String,
     visualKind: CropVisualKind,
+    imageRes: DrawableResource?,
     variety: String,
     area: Double,
     areaUnit: AreaUnit,
@@ -1117,61 +1053,113 @@ private fun WizardStep4Review(
         color = colors.onSurfaceVariant,
     )
 
-    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+    // Hero Crop Preview Card
+    Surface(
+        shape = AppTheme.shapes.card,
+        color = colors.primaryContainer.copy(alpha = 0.42f),
+        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             CropArtwork(
                 kind = visualKind,
-                modifier = Modifier.size(64.dp),
+                imageRes = imageRes,
+                contentDescription = cropName,
+                modifier = Modifier.size(76.dp),
                 shape = AppTheme.shapes.card,
             )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = stringResource(Res.string.crop_type_label), style = typography.caption, color = colors.onSurfaceVariant)
-                Text(text = cropName, style = typography.title, color = colors.onSurface)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                Text(
+                    text = stringResource(Res.string.crop_type_label),
+                    style = typography.caption,
+                    color = colors.onSurfaceVariant,
+                )
+                Text(
+                    text = cropName,
+                    style = typography.headline,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                StatusBadge(text = cycleLabel, tone = StatusTone.SUCCESS)
             }
             TextButton(text = stringResource(Res.string.wizard_edit), onClick = { onEditStep(1) })
         }
     }
 
+    // Unified Structured Summary Card
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = stringResource(Res.string.crop_variety_label), style = typography.caption, color = colors.onSurfaceVariant)
-                Text(
-                    text = variety.ifBlank { "—" },
-                    style = typography.title,
-                    color = colors.onSurface,
-                )
-            }
-            TextButton(text = stringResource(Res.string.wizard_edit), onClick = { onEditStep(2) })
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            ReviewDetailRow(
+                icon = AppGlyphKind.RECORDS,
+                label = stringResource(Res.string.crop_variety_label),
+                value = variety.ifBlank { stringResource(Res.string.wizard_not_specified) },
+                onEdit = { onEditStep(2) },
+            )
+            HorizontalDivider(color = colors.outlineVariant)
+            ReviewDetailRow(
+                icon = AppGlyphKind.HOME,
+                label = stringResource(Res.string.crop_area_label),
+                value = "${LocaleFormatter.formatDecimal(area, 2, language)} ${areaUnit.localizedLabel()}",
+                onEdit = { onEditStep(3) },
+            )
+            HorizontalDivider(color = colors.outlineVariant)
+            ReviewDetailRow(
+                icon = AppGlyphKind.CALENDAR,
+                label = stringResource(Res.string.wizard_planting_date),
+                value = plantedDateText,
+                onEdit = { onEditStep(3) },
+            )
+            HorizontalDivider(color = colors.outlineVariant)
+            ReviewDetailRow(
+                icon = AppGlyphKind.CHECK,
+                label = stringResource(Res.string.wizard_initial_cycle_label),
+                value = cycleLabel,
+                onEdit = null,
+            )
         }
     }
+}
 
-    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+@Composable
+private fun ReviewDetailRow(
+    icon: AppGlyphKind,
+    label: String,
+    value: String,
+    onEdit: (() -> Unit)?,
+) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val typography = AppTheme.typography
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceVariant),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                Text(text = stringResource(Res.string.crop_area_label), style = typography.caption, color = colors.onSurfaceVariant)
-                Text(
-                    text = "${LocaleFormatter.formatDecimal(area, 2, language)} ${areaUnit.localizedLabel()}",
-                    style = typography.title,
-                    color = colors.onSurface,
-                )
-                Text(text = stringResource(Res.string.wizard_planting_date), style = typography.caption, color = colors.onSurfaceVariant)
-                Text(text = plantedDateText, style = typography.body, color = colors.onSurface)
-                Text(text = cycleLabel, style = typography.caption, color = colors.primary)
+            CompositionLocalProvider(LocalContentColor provides colors.primary) {
+                AppGlyph(kind = icon, size = 18.dp)
             }
-            TextButton(text = stringResource(Res.string.wizard_edit), onClick = { onEditStep(3) })
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Text(text = label, style = typography.caption, color = colors.onSurfaceVariant)
+            Text(text = value, style = typography.title, color = colors.onSurface)
+        }
+        if (onEdit != null) {
+            TextButton(text = stringResource(Res.string.wizard_edit), onClick = onEdit)
         }
     }
 }
@@ -1181,6 +1169,7 @@ private fun WizardStep5Success(
     cropName: String,
     variety: String,
     visualKind: CropVisualKind,
+    imageRes: DrawableResource?,
     area: Double,
     areaUnit: AreaUnit,
     language: AppLanguage,
@@ -1201,6 +1190,8 @@ private fun WizardStep5Success(
         ) {
             CropArtwork(
                 kind = visualKind,
+                imageRes = imageRes,
+                contentDescription = cropName,
                 modifier = Modifier.size(96.dp),
                 shape = AppTheme.shapes.card,
             )
@@ -1252,16 +1243,16 @@ private fun SelectionCircle(selected: Boolean) {
     }
 }
 
-private fun maxDayOfMonth(year: Int, month: Int): Int = when (month) {
-    1, 3, 5, 7, 8, 10, 12 -> 31
-    4, 6, 9, 11 -> 30
-    2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
-    else -> 30
-}
-
-private fun approxDateToEpochMillis(year: Int, month: Int, day: Int): Long {
-    // Deterministic calendar day approximation in UTC millis for persisted planting dates
-    val daysSince1970 = ((year - 1970) * 365L) + ((year - 1969) / 4L) +
-        ((month - 1) * 30L) + (day - 1).toLong()
-    return daysSince1970 * 86_400_000L
+private fun epochMillisToCivilDate(epochMillis: Long): Triple<Int, Int, Int> {
+    val z = kotlin.math.floor(epochMillis.toDouble() / 86_400_000.0).toLong() + 719468L
+    val era = (if (z >= 0) z else z - 146096L) / 146097L
+    val doe = z - era * 146097L
+    val yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L
+    val y = yoe + era * 400L
+    val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+    val mp = (5L * doy + 2L) / 153L
+    val d = (doy - (153L * mp + 2L) / 5L + 1L).toInt()
+    val m = (mp + if (mp < 10L) 3L else -9L).toInt()
+    val year = (y + if (m <= 2) 1L else 0L).toInt()
+    return Triple(year, m, d)
 }

@@ -16,6 +16,7 @@ import com.suyogshejal.shetmitra.features.farm.data.FarmRepository
 import com.suyogshejal.shetmitra.features.farm.domain.AreaUnit
 import com.suyogshejal.shetmitra.features.farm.domain.ComparisonIncompatibilityReason
 import com.suyogshejal.shetmitra.features.farm.domain.ComparisonResult
+import com.suyogshejal.shetmitra.features.farm.domain.CropCatalog
 import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
@@ -252,5 +253,25 @@ class FarmSystemTest {
         assertEquals(listOf("Dragon Fruit"), repo.getCustomCropsSnapshot())
         assertEquals(listOf("Jumbo Red"), repo.getCustomVarietiesSnapshot("custom_dragon fruit"))
         Unit
+    }
+
+    @Test
+    fun cropSearchMatchesTransliteratedRegionalAndEnglishNames() {
+        fun search(q: String): List<String> = CropCatalog.items
+            .filter { CropCatalog.matchesQuery(it, it.englishName, q) }
+            .map { it.id }
+
+        assertEquals(listOf("pomegranate"), search("dalimb"))
+        assertEquals(listOf("pomegranate"), search("anar"))
+        assertEquals(listOf("sugarcane"), search("us"))
+        assertEquals(listOf("sugarcane"), search("oos"))
+        assertEquals(listOf("sugarcane"), search("ganna"))
+        assertEquals(listOf("grapes"), search("drakshe"))
+        assertEquals(listOf("grapes"), search("angoor"))
+        assertEquals(listOf("wheat"), search("gehu"))
+        assertEquals(listOf("wheat"), search("gahu"))
+        assertEquals(listOf("banana"), search("keli"))
+        assertEquals(listOf("cotton"), search("kapus"))
+        assertTrue(CropCatalog.matchesVarietyQuery("Co 86032 (Nira)", "co86032"))
     }
 }

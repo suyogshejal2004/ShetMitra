@@ -171,6 +171,8 @@ fun CropWorkspaceScreen(
                             ) {
                                 CropArtwork(
                                     kind = CropCatalog.visualKindFor(est.cropCatalogId, est.cropType),
+                                    imageRes = CropCatalog.imageResFor(est.cropCatalogId, est.cropType),
+                                    contentDescription = est.resolvedDisplayName(),
                                     modifier = Modifier.size(48.dp),
                                     shape = AppTheme.shapes.smallControl,
                                 )

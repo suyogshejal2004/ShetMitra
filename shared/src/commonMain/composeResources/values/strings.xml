@@ -471,4 +471,46 @@
     <string name="date_year">Year</string>
     <string name="date_month">Month</string>
     <string name="date_day">Day</string>
+    <string name="wizard_initial_cycle_label">Initial Cycle</string>
+    <string name="wizard_not_specified">Not specified</string>
+
+    <string name="var_sc_co86032">Co 86032 (Nira)</string>
+    <string name="var_sc_com0265">CoM 0265 (Phule 265)</string>
+    <string name="var_sc_co92005">Co 92005</string>
+    <string name="var_sc_coc671">CoC 671 (Vasant 1)</string>
+    <string name="var_sc_covsi9805">CoVSI 9805</string>
+    <string name="var_sc_phule10001">Phule 10001</string>
+
+    <string name="var_pom_bhagwa">Bhagwa</string>
+    <string name="var_pom_super_bhagwa">Super Bhagwa</string>
+    <string name="var_pom_ganesh">Ganesh</string>
+    <string name="var_pom_arakta">Arakta</string>
+    <string name="var_pom_mridula">Mridula</string>
+    <string name="var_pom_phule_bhagwa">Phule Bhagwa Super</string>
+
+    <string name="var_grp_thompson">Thompson Seedless</string>
+    <string name="var_grp_sonaka">Sonaka</string>
+    <string name="var_grp_sharad">Sharad Seedless</string>
+    <string name="var_grp_manik">Manik Chaman</string>
+    <string name="var_grp_tas">Tas-A-Ganesh</string>
+    <string name="var_grp_crimson">Crimson Seedless</string>
+
+    <string name="var_wht_lokwan">Lokwan</string>
+    <string name="var_wht_hd2189">HD 2189</string>
+    <string name="var_wht_tapovan">Tapovan (NIAW 917)</string>
+    <string name="var_wht_samadhan">Phule Samadhan (NIAW 1994)</string>
+    <string name="var_wht_trimbak">Trimbak (NIAW 301)</string>
+    <string name="var_wht_macs6222">MACS 6222</string>
+
+    <string name="var_ban_grand_naine">Grand Naine (G9)</string>
+    <string name="var_ban_shrimanti">Shrimanti</string>
+    <string name="var_ban_basrai">Basrai</string>
+    <string name="var_ban_phule_pride">Phule Pride</string>
+    <string name="var_ban_mahalaxmi">Mahalaxmi</string>
+
+    <string name="var_cot_ajit155">Ajit 155 BG-II</string>
+    <string name="var_cot_rasi659">Rasi 659 BG-II</string>
+    <string name="var_cot_ajeet199">Ajeet 199 BG-II</string>
+    <string name="var_cot_kabaddi">Kabaddi BG-II</string>
+    <string name="var_cot_dhanwantary">Phule Dhanwantary</string>
 </resources>

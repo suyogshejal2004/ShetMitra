@@ -263,6 +263,8 @@ fun FarmHomeBody(
                         ) {
                             CropArtwork(
                                 kind = visualKind,
+                                imageRes = CropCatalog.imageResFor(est.cropCatalogId, est.cropType),
+                                contentDescription = cropTitle,
                                 modifier = Modifier.size(56.dp),
                                 shape = AppTheme.shapes.smallControl,
                             )

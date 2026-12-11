@@ -1,29 +1,48 @@
 package com.suyogshejal.shetmitra.features.farm.domain
 
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import shetmitra.shared.generated.resources.Res
-import shetmitra.shared.generated.resources.crop_bajra
 import shetmitra.shared.generated.resources.crop_banana
-import shetmitra.shared.generated.resources.crop_black_gram
-import shetmitra.shared.generated.resources.crop_chickpea
-import shetmitra.shared.generated.resources.crop_chilli
 import shetmitra.shared.generated.resources.crop_cotton
 import shetmitra.shared.generated.resources.crop_grapes
-import shetmitra.shared.generated.resources.crop_green_gram
-import shetmitra.shared.generated.resources.crop_groundnut
-import shetmitra.shared.generated.resources.crop_jowar
-import shetmitra.shared.generated.resources.crop_maize
-import shetmitra.shared.generated.resources.crop_onion
-import shetmitra.shared.generated.resources.crop_pigeon_pea
 import shetmitra.shared.generated.resources.crop_pomegranate
-import shetmitra.shared.generated.resources.crop_potato
-import shetmitra.shared.generated.resources.crop_rice
-import shetmitra.shared.generated.resources.crop_soybean
 import shetmitra.shared.generated.resources.crop_sugarcane
-import shetmitra.shared.generated.resources.crop_sunflower
-import shetmitra.shared.generated.resources.crop_tomato
-import shetmitra.shared.generated.resources.crop_turmeric
 import shetmitra.shared.generated.resources.crop_wheat
+import shetmitra.shared.generated.resources.var_ban_basrai
+import shetmitra.shared.generated.resources.var_ban_grand_naine
+import shetmitra.shared.generated.resources.var_ban_mahalaxmi
+import shetmitra.shared.generated.resources.var_ban_phule_pride
+import shetmitra.shared.generated.resources.var_ban_shrimanti
+import shetmitra.shared.generated.resources.var_cot_ajeet199
+import shetmitra.shared.generated.resources.var_cot_ajit155
+import shetmitra.shared.generated.resources.var_cot_dhanwantary
+import shetmitra.shared.generated.resources.var_cot_kabaddi
+import shetmitra.shared.generated.resources.var_cot_rasi659
+import shetmitra.shared.generated.resources.var_grp_crimson
+import shetmitra.shared.generated.resources.var_grp_manik
+import shetmitra.shared.generated.resources.var_grp_sharad
+import shetmitra.shared.generated.resources.var_grp_sonaka
+import shetmitra.shared.generated.resources.var_grp_tas
+import shetmitra.shared.generated.resources.var_grp_thompson
+import shetmitra.shared.generated.resources.var_pom_arakta
+import shetmitra.shared.generated.resources.var_pom_bhagwa
+import shetmitra.shared.generated.resources.var_pom_ganesh
+import shetmitra.shared.generated.resources.var_pom_mridula
+import shetmitra.shared.generated.resources.var_pom_phule_bhagwa
+import shetmitra.shared.generated.resources.var_pom_super_bhagwa
+import shetmitra.shared.generated.resources.var_sc_co86032
+import shetmitra.shared.generated.resources.var_sc_co92005
+import shetmitra.shared.generated.resources.var_sc_coc671
+import shetmitra.shared.generated.resources.var_sc_com0265
+import shetmitra.shared.generated.resources.var_sc_covsi9805
+import shetmitra.shared.generated.resources.var_sc_phule10001
+import shetmitra.shared.generated.resources.var_wht_hd2189
+import shetmitra.shared.generated.resources.var_wht_lokwan
+import shetmitra.shared.generated.resources.var_wht_macs6222
+import shetmitra.shared.generated.resources.var_wht_samadhan
+import shetmitra.shared.generated.resources.var_wht_tapovan
+import shetmitra.shared.generated.resources.var_wht_trimbak
 
 enum class CropVisualKind {
     SUGARCANE,
@@ -39,9 +58,11 @@ enum class CropVisualKind {
 
 data class CropVarietyOption(
     val id: String,
-    val name: String,
+    val nameRes: StringResource,
+    val englishName: String,
     val durationDays: Int? = null,
     val isPopular: Boolean = false,
+    val searchAliases: List<String> = emptyList(),
 )
 
 data class CropCatalogItem(
@@ -51,6 +72,8 @@ data class CropCatalogItem(
     val englishName: String,
     val isPopular: Boolean,
     val visualKind: CropVisualKind,
+    val imageRes: DrawableResource? = null,
+    val searchAliases: List<String> = emptyList(),
     val varieties: List<CropVarietyOption>,
 )
 
@@ -63,12 +86,15 @@ object CropCatalog {
             englishName = "Sugarcane",
             isPopular = true,
             visualKind = CropVisualKind.SUGARCANE,
+            imageRes = Res.drawable.crop_sugarcane,
+            searchAliases = listOf("us", "oos", "ganna", "ऊस", "गन्ना", "cane"),
             varieties = listOf(
-                CropVarietyOption("co_86032", "Co 86032", 365, isPopular = true),
-                CropVarietyOption("com_0265", "CoM 0265", 360, isPopular = true),
-                CropVarietyOption("co_92005", "Co 92005", 375, isPopular = true),
-                CropVarietyOption("phule_265", "Phule 265", 360),
-                CropVarietyOption("coc_671", "CoC 671", 340),
+                CropVarietyOption("co_86032", Res.string.var_sc_co86032, "Co 86032 (Nira)", 365, isPopular = true, searchAliases = listOf("86032", "nira")),
+                CropVarietyOption("com_0265", Res.string.var_sc_com0265, "CoM 0265 (Phule 265)", 360, isPopular = true, searchAliases = listOf("0265", "phule265")),
+                CropVarietyOption("co_92005", Res.string.var_sc_co92005, "Co 92005", 375, isPopular = true, searchAliases = listOf("92005")),
+                CropVarietyOption("coc_671", Res.string.var_sc_coc671, "CoC 671 (Vasant 1)", 340, searchAliases = listOf("671", "vasant")),
+                CropVarietyOption("covsi_9805", Res.string.var_sc_covsi9805, "CoVSI 9805", 360, searchAliases = listOf("9805")),
+                CropVarietyOption("phule_10001", Res.string.var_sc_phule10001, "Phule 10001", 360, searchAliases = listOf("10001")),
             ),
         ),
         CropCatalogItem(
@@ -78,12 +104,33 @@ object CropCatalog {
             englishName = "Pomegranate",
             isPopular = true,
             visualKind = CropVisualKind.POMEGRANATE,
+            imageRes = Res.drawable.crop_pomegranate,
+            searchAliases = listOf("dalimb", "dalimba", "dalim", "anar", "anaar", "डाळिंब", "अनार"),
             varieties = listOf(
-                CropVarietyOption("bhagwa", "Bhagwa", 180, isPopular = true),
-                CropVarietyOption("super_bhagwa", "Super Bhagwa", 175, isPopular = true),
-                CropVarietyOption("ganesh", "Ganesh", 165, isPopular = true),
-                CropVarietyOption("arakta", "Arakta", 160),
-                CropVarietyOption("mridula", "Mridula", 155),
+                CropVarietyOption("bhagwa", Res.string.var_pom_bhagwa, "Bhagwa", 180, isPopular = true),
+                CropVarietyOption("super_bhagwa", Res.string.var_pom_super_bhagwa, "Super Bhagwa", 175, isPopular = true),
+                CropVarietyOption("ganesh", Res.string.var_pom_ganesh, "Ganesh", 165, isPopular = true),
+                CropVarietyOption("arakta", Res.string.var_pom_arakta, "Arakta", 160),
+                CropVarietyOption("mridula", Res.string.var_pom_mridula, "Mridula", 155),
+                CropVarietyOption("phule_bhagwa_super", Res.string.var_pom_phule_bhagwa, "Phule Bhagwa Super", 175),
+            ),
+        ),
+        CropCatalogItem(
+            id = "grapes",
+            cropType = CropType.OTHER,
+            nameRes = Res.string.crop_grapes,
+            englishName = "Grapes",
+            isPopular = true,
+            visualKind = CropVisualKind.FRUIT_ORCHARD,
+            imageRes = Res.drawable.crop_grapes,
+            searchAliases = listOf("drakshe", "draksha", "draksh", "angur", "angoor", "द्राक्ष", "द्राक्षे", "अंगूर"),
+            varieties = listOf(
+                CropVarietyOption("thompson_seedless", Res.string.var_grp_thompson, "Thompson Seedless", 135, isPopular = true),
+                CropVarietyOption("sonaka", Res.string.var_grp_sonaka, "Sonaka", 130, isPopular = true),
+                CropVarietyOption("sharad_seedless", Res.string.var_grp_sharad, "Sharad Seedless", 135, isPopular = true),
+                CropVarietyOption("manik_chaman", Res.string.var_grp_manik, "Manik Chaman", 140),
+                CropVarietyOption("tas_a_ganesh", Res.string.var_grp_tas, "Tas-A-Ganesh", 135),
+                CropVarietyOption("crimson_seedless", Res.string.var_grp_crimson, "Crimson Seedless", 145),
             ),
         ),
         CropCatalogItem(
@@ -93,204 +140,15 @@ object CropCatalog {
             englishName = "Wheat",
             isPopular = true,
             visualKind = CropVisualKind.GRAIN,
+            imageRes = Res.drawable.crop_wheat,
+            searchAliases = listOf("gehu", "gehun", "gahu", "gahoon", "गहू", "गेहूं"),
             varieties = listOf(
-                CropVarietyOption("lokwan", "Lokwan", 120, isPopular = true),
-                CropVarietyOption("hd_2189", "HD 2189", 115, isPopular = true),
-                CropVarietyOption("tapovan", "Tapovan", 125),
-                CropVarietyOption("niaw_301", "NIAW 301", 118),
-            ),
-        ),
-        CropCatalogItem(
-            id = "jowar",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_jowar,
-            englishName = "Jowar",
-            isPopular = false,
-            visualKind = CropVisualKind.GRAIN,
-            varieties = listOf(
-                CropVarietyOption("maldandi_35_1", "Maldandi 35-1", 120, isPopular = true),
-                CropVarietyOption("phule_vasudha", "Phule Vasudha", 115, isPopular = true),
-                CropVarietyOption("csh_14", "CSH 14", 105),
-            ),
-        ),
-        CropCatalogItem(
-            id = "bajra",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_bajra,
-            englishName = "Bajra",
-            isPopular = false,
-            visualKind = CropVisualKind.GRAIN,
-            varieties = listOf(
-                CropVarietyOption("shradha", "Shradha", 85, isPopular = true),
-                CropVarietyOption("saburi", "Saburi", 88),
-                CropVarietyOption("mahyco_204", "Mahyco 204", 82),
-            ),
-        ),
-        CropCatalogItem(
-            id = "maize",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_maize,
-            englishName = "Maize",
-            isPopular = false,
-            visualKind = CropVisualKind.GRAIN,
-            varieties = listOf(
-                CropVarietyOption("rajarshi", "Rajarshi", 105, isPopular = true),
-                CropVarietyOption("pioneer_3396", "Pioneer 3396", 110, isPopular = true),
-                CropVarietyOption("dekalb_900m", "Dekalb 900M", 112),
-            ),
-        ),
-        CropCatalogItem(
-            id = "chickpea",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_chickpea,
-            englishName = "Chickpea",
-            isPopular = false,
-            visualKind = CropVisualKind.PULSE,
-            varieties = listOf(
-                CropVarietyOption("digvijay", "Digvijay", 105, isPopular = true),
-                CropVarietyOption("vijay", "Vijay", 100, isPopular = true),
-                CropVarietyOption("jaki_9218", "Jaki 9218", 110),
-            ),
-        ),
-        CropCatalogItem(
-            id = "onion",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_onion,
-            englishName = "Onion",
-            isPopular = true,
-            visualKind = CropVisualKind.BULB_ROOT,
-            varieties = listOf(
-                CropVarietyOption("bhima_super", "Bhima Super", 110, isPopular = true),
-                CropVarietyOption("n_53", "N-53", 105, isPopular = true),
-                CropVarietyOption("bhima_kiran", "Bhima Kiran", 120),
-                CropVarietyOption("fursungi", "Phursungi", 125),
-            ),
-        ),
-        CropCatalogItem(
-            id = "soybean",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_soybean,
-            englishName = "Soybean",
-            isPopular = true,
-            visualKind = CropVisualKind.PULSE,
-            varieties = listOf(
-                CropVarietyOption("js_335", "JS 335", 98, isPopular = true),
-                CropVarietyOption("js_9305", "JS 9305", 92, isPopular = true),
-                CropVarietyOption("phule_sangam", "Phule Sangam", 105),
-            ),
-        ),
-        CropCatalogItem(
-            id = "cotton",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_cotton,
-            englishName = "Cotton",
-            isPopular = false,
-            visualKind = CropVisualKind.COTTON_OILSEED,
-            varieties = listOf(
-                CropVarietyOption("ajit_155", "Ajit 155", 160, isPopular = true),
-                CropVarietyOption("rasi_659", "Rasi 659", 155, isPopular = true),
-                CropVarietyOption("kabaddi", "Kabaddi BG-II", 165),
-            ),
-        ),
-        CropCatalogItem(
-            id = "rice",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_rice,
-            englishName = "Rice",
-            isPopular = false,
-            visualKind = CropVisualKind.GRAIN,
-            varieties = listOf(
-                CropVarietyOption("indrayani", "Indrayani", 130, isPopular = true),
-                CropVarietyOption("jaya", "Jaya", 125),
-                CropVarietyOption("kolam", "Wada Kolam", 135),
-            ),
-        ),
-        CropCatalogItem(
-            id = "groundnut",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_groundnut,
-            englishName = "Groundnut",
-            isPopular = false,
-            visualKind = CropVisualKind.COTTON_OILSEED,
-            varieties = listOf(
-                CropVarietyOption("sb_11", "SB 11", 105, isPopular = true),
-                CropVarietyOption("tag_24", "TAG 24", 100),
-                CropVarietyOption("phule_unhati", "Phule Unnati", 110),
-            ),
-        ),
-        CropCatalogItem(
-            id = "tomato",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_tomato,
-            englishName = "Tomato",
-            isPopular = false,
-            visualKind = CropVisualKind.VEGETABLE,
-            varieties = listOf(
-                CropVarietyOption("abhinav", "Abhinav", 75, isPopular = true),
-                CropVarietyOption("arya", "Arya", 70),
-                CropVarietyOption("syngenta_1057", "TO-1057", 80),
-            ),
-        ),
-        CropCatalogItem(
-            id = "turmeric",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_turmeric,
-            englishName = "Turmeric",
-            isPopular = false,
-            visualKind = CropVisualKind.BULB_ROOT,
-            varieties = listOf(
-                CropVarietyOption("salem", "Salem", 240, isPopular = true),
-                CropVarietyOption("phule_swarupa", "Phule Swarupa", 230),
-                CropVarietyOption("rajapuri", "Rajapuri", 245),
-            ),
-        ),
-        CropCatalogItem(
-            id = "pigeon_pea",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_pigeon_pea,
-            englishName = "Pigeon Pea",
-            isPopular = false,
-            visualKind = CropVisualKind.PULSE,
-            varieties = listOf(
-                CropVarietyOption("bsmr_736", "BSMR 736", 170, isPopular = true),
-                CropVarietyOption("vipula", "Vipula", 155),
-                CropVarietyOption("bdn_711", "BDN 711", 160),
-            ),
-        ),
-        CropCatalogItem(
-            id = "green_gram",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_green_gram,
-            englishName = "Green Gram",
-            isPopular = false,
-            visualKind = CropVisualKind.PULSE,
-            varieties = listOf(
-                CropVarietyOption("kopargaon", "Kopargaon", 65, isPopular = true),
-                CropVarietyOption("bm_2002_1", "BM 2002-1", 68),
-            ),
-        ),
-        CropCatalogItem(
-            id = "black_gram",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_black_gram,
-            englishName = "Black Gram",
-            isPopular = false,
-            visualKind = CropVisualKind.PULSE,
-            varieties = listOf(
-                CropVarietyOption("tau_1", "TAU 1", 72, isPopular = true),
-                CropVarietyOption("tpu_4", "TPU 4", 75),
-            ),
-        ),
-        CropCatalogItem(
-            id = "sunflower",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_sunflower,
-            englishName = "Sunflower",
-            isPopular = false,
-            visualKind = CropVisualKind.COTTON_OILSEED,
-            varieties = listOf(
-                CropVarietyOption("phule_bhaskar", "Phule Bhaskar", 95, isPopular = true),
-                CropVarietyOption("kbsh_44", "KBSH 44", 98),
+                CropVarietyOption("lokwan", Res.string.var_wht_lokwan, "Lokwan", 120, isPopular = true),
+                CropVarietyOption("hd_2189", Res.string.var_wht_hd2189, "HD 2189", 115, isPopular = true),
+                CropVarietyOption("tapovan", Res.string.var_wht_tapovan, "Tapovan (NIAW 917)", 120, isPopular = true),
+                CropVarietyOption("phule_samadhan", Res.string.var_wht_samadhan, "Phule Samadhan (NIAW 1994)", 118),
+                CropVarietyOption("trimbak", Res.string.var_wht_trimbak, "Trimbak (NIAW 301)", 115),
+                CropVarietyOption("macs_6222", Res.string.var_wht_macs6222, "MACS 6222", 118),
             ),
         ),
         CropCatalogItem(
@@ -298,55 +156,45 @@ object CropCatalog {
             cropType = CropType.OTHER,
             nameRes = Res.string.crop_banana,
             englishName = "Banana",
-            isPopular = false,
+            isPopular = true,
             visualKind = CropVisualKind.FRUIT_ORCHARD,
+            imageRes = Res.drawable.crop_banana,
+            searchAliases = listOf("keli", "kele", "kela", "केळी", "केले", "केला"),
             varieties = listOf(
-                CropVarietyOption("grand_naine", "Grand Naine (G9)", 330, isPopular = true),
-                CropVarietyOption("shrimanti", "Shrimanti", 345),
-                CropVarietyOption("basrai", "Basrai", 350),
+                CropVarietyOption("grand_naine", Res.string.var_ban_grand_naine, "Grand Naine (G9)", 330, isPopular = true),
+                CropVarietyOption("shrimanti", Res.string.var_ban_shrimanti, "Shrimanti", 345, isPopular = true),
+                CropVarietyOption("basrai", Res.string.var_ban_basrai, "Basrai", 350),
+                CropVarietyOption("phule_pride", Res.string.var_ban_phule_pride, "Phule Pride", 335),
+                CropVarietyOption("mahalaxmi", Res.string.var_ban_mahalaxmi, "Mahalaxmi", 340),
             ),
         ),
         CropCatalogItem(
-            id = "grapes",
+            id = "cotton",
             cropType = CropType.OTHER,
-            nameRes = Res.string.crop_grapes,
-            englishName = "Grapes",
-            isPopular = false,
-            visualKind = CropVisualKind.FRUIT_ORCHARD,
+            nameRes = Res.string.crop_cotton,
+            englishName = "Cotton",
+            isPopular = true,
+            visualKind = CropVisualKind.COTTON_OILSEED,
+            imageRes = Res.drawable.crop_cotton,
+            searchAliases = listOf("kapus", "kapas", "rui", "कापूस", "कपास"),
             varieties = listOf(
-                CropVarietyOption("thompson", "Thompson Seedless", 135, isPopular = true),
-                CropVarietyOption("sonaka", "Sonaka", 130, isPopular = true),
-                CropVarietyOption("manik_chaman", "Manik Chaman", 140),
-            ),
-        ),
-        CropCatalogItem(
-            id = "potato",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_potato,
-            englishName = "Potato",
-            isPopular = false,
-            visualKind = CropVisualKind.BULB_ROOT,
-            varieties = listOf(
-                CropVarietyOption("kufri_jyoti", "Kufri Jyoti", 95, isPopular = true),
-                CropVarietyOption("kufri_pukhraj", "Kufri Pukhraj", 85),
-            ),
-        ),
-        CropCatalogItem(
-            id = "chilli",
-            cropType = CropType.OTHER,
-            nameRes = Res.string.crop_chilli,
-            englishName = "Chilli",
-            isPopular = false,
-            visualKind = CropVisualKind.VEGETABLE,
-            varieties = listOf(
-                CropVarietyOption("teja", "Teja S-17", 150, isPopular = true),
-                CropVarietyOption("byadgi", "Byadgi", 160),
-                CropVarietyOption("guntur", "Guntur Sannam", 155),
+                CropVarietyOption("ajit_155", Res.string.var_cot_ajit155, "Ajit 155 BG-II", 160, isPopular = true),
+                CropVarietyOption("rasi_659", Res.string.var_cot_rasi659, "Rasi 659 BG-II", 155, isPopular = true),
+                CropVarietyOption("ajeet_199", Res.string.var_cot_ajeet199, "Ajeet 199 BG-II", 160),
+                CropVarietyOption("kabaddi", Res.string.var_cot_kabaddi, "Kabaddi BG-II", 165),
+                CropVarietyOption("phule_dhanwantary", Res.string.var_cot_dhanwantary, "Phule Dhanwantary", 150),
             ),
         ),
     )
 
     fun findById(id: String): CropCatalogItem? = items.firstOrNull { it.id == id }
+
+    fun imageResFor(cropCatalogId: String, cropType: CropType): DrawableResource? =
+        findById(cropCatalogId)?.imageRes ?: when (cropType) {
+            CropType.POMEGRANATE -> Res.drawable.crop_pomegranate
+            CropType.SUGARCANE -> Res.drawable.crop_sugarcane
+            CropType.OTHER -> null
+        }
 
     fun visualKindFor(cropCatalogId: String, cropType: CropType): CropVisualKind =
         findById(cropCatalogId)?.visualKind ?: when (cropType) {
@@ -354,4 +202,46 @@ object CropCatalog {
             CropType.SUGARCANE -> CropVisualKind.SUGARCANE
             CropType.OTHER -> CropVisualKind.CUSTOM
         }
+
+    fun matchesQuery(
+        item: CropCatalogItem,
+        localizedName: String,
+        query: String,
+    ): Boolean {
+        val normalizedQuery = normalizeSearch(query)
+        if (normalizedQuery.isEmpty()) return true
+        val candidates = buildList {
+            add(localizedName)
+            add(item.englishName)
+            addAll(item.searchAliases)
+        }
+        return candidates.any { candidate ->
+            val normalizedCandidate = normalizeSearch(candidate)
+            if (normalizedQuery.length <= 2) {
+                normalizedCandidate.startsWith(normalizedQuery)
+            } else {
+                normalizedCandidate.contains(normalizedQuery)
+            }
+        }
+    }
+
+    fun matchesVarietyOption(
+        localizedName: String,
+        option: CropVarietyOption,
+        query: String,
+    ): Boolean {
+        val normalizedQuery = normalizeSearch(query)
+        if (normalizedQuery.isEmpty()) return true
+        val candidates = listOf(localizedName, option.englishName) + option.searchAliases
+        return candidates.any { normalizeSearch(it).contains(normalizedQuery) }
+    }
+
+    fun matchesVarietyQuery(varietyName: String, query: String): Boolean {
+        val normalizedQuery = normalizeSearch(query)
+        if (normalizedQuery.isEmpty()) return true
+        return normalizeSearch(varietyName).contains(normalizedQuery)
+    }
+
+    private fun normalizeSearch(text: String): String =
+        text.trim().lowercase().replace(" ", "").replace("-", "")
 }

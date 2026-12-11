@@ -471,4 +471,46 @@
     <string name="date_year">वर्ष</string>
     <string name="date_month">माह</string>
     <string name="date_day">दिन</string>
+    <string name="wizard_initial_cycle_label">प्रारंभिक चक्र</string>
+    <string name="wizard_not_specified">निर्दिष्ट नहीं</string>
+
+    <string name="var_sc_co86032">को 86032 (नीरा)</string>
+    <string name="var_sc_com0265">कोएम 0265 (फुले 265)</string>
+    <string name="var_sc_co92005">को 92005</string>
+    <string name="var_sc_coc671">कोसी 671 (वसंत 1)</string>
+    <string name="var_sc_covsi9805">कोवीएसआई 9805</string>
+    <string name="var_sc_phule10001">फुले 10001</string>
+
+    <string name="var_pom_bhagwa">भगवा</string>
+    <string name="var_pom_super_bhagwa">सुपर भगवा</string>
+    <string name="var_pom_ganesh">गणेश</string>
+    <string name="var_pom_arakta">आरक्ता</string>
+    <string name="var_pom_mridula">मृदुला</string>
+    <string name="var_pom_phule_bhagwa">फुले भगवा सुपर</string>
+
+    <string name="var_grp_thompson">थॉम्पसन सीडलेस</string>
+    <string name="var_grp_sonaka">सोनाका</string>
+    <string name="var_grp_sharad">शरद सीडलेस</string>
+    <string name="var_grp_manik">माणिक चमन</string>
+    <string name="var_grp_tas">तास-ए-गणेश</string>
+    <string name="var_grp_crimson">क्रिमसन सीडलेस</string>
+
+    <string name="var_wht_lokwan">लोकवन</string>
+    <string name="var_wht_hd2189">एचडी 2189</string>
+    <string name="var_wht_tapovan">तपोवन (NIAW 917)</string>
+    <string name="var_wht_samadhan">फुले समाधान (NIAW 1994)</string>
+    <string name="var_wht_trimbak">त्र्यंबक (NIAW 301)</string>
+    <string name="var_wht_macs6222">एमएसीएस 6222</string>
+
+    <string name="var_ban_grand_naine">ग्रैंड नेन (G9)</string>
+    <string name="var_ban_shrimanti">श्रीमंती</string>
+    <string name="var_ban_basrai">बसराई</string>
+    <string name="var_ban_phule_pride">फुले प्राइड</string>
+    <string name="var_ban_mahalaxmi">महालक्ष्मी</string>
+
+    <string name="var_cot_ajit155">अजीत 155 BG-II</string>
+    <string name="var_cot_rasi659">रासी 659 BG-II</string>
+    <string name="var_cot_ajeet199">अजीत 199 BG-II</string>
+    <string name="var_cot_kabaddi">कबड्डी BG-II</string>
+    <string name="var_cot_dhanwantary">फुले धन्वंतरि</string>
 </resources>

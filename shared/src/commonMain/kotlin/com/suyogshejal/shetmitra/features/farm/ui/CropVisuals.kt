@@ -1,6 +1,7 @@
 package com.suyogshejal.shetmitra.features.farm.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,19 +16,23 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import com.suyogshejal.shetmitra.core.design.theme.AppTheme
 import com.suyogshejal.shetmitra.features.farm.domain.CropVisualKind
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 /**
- * Theme-aware agricultural crop artwork rendered with Compose Canvas so every crop
- * displays a crisp, meaningful visual across Android, iOS, Desktop, and Web without
- * hardcoding colors or relying on network images.
+ * Renders the bundled 3D WebP crop image when [imageRes] is present, or falls back
+ * to theme-aware Compose Canvas agricultural artwork for custom crops.
  */
 @Composable
 fun CropArtwork(
     kind: CropVisualKind,
     modifier: Modifier = Modifier,
     shape: Shape = AppTheme.shapes.card,
+    imageRes: DrawableResource? = null,
+    contentDescription: String? = null,
 ) {
     val colors = AppTheme.colors
     val primary = colors.primary
@@ -46,6 +51,15 @@ fun CropArtwork(
             .clip(shape)
             .background(Brush.verticalGradient(listOf(bgTop, bgBottom))),
     ) {
+        if (imageRes != null) {
+            Image(
+                painter = painterResource(imageRes),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            return@Box
+        }
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
