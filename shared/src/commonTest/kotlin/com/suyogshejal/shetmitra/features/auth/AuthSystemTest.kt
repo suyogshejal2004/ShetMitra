@@ -279,4 +279,37 @@ class AuthSystemTest {
         assertNotNull(vm.state.value)
         Unit
     }
+
+    @Test
+    fun backStackTracksAndPopsRoutes() = runBlocking {
+        val db = FakeDatabase()
+        val gateway = FakeAuthGateway(
+            initialUser = AuthUser("uid-1", "suyog@farm.in", isEmailVerified = true)
+        )
+        val vm = AuthViewModel(AuthRepository(gateway, db), AuthTestDispatchers())
+        assertEquals(AppRoute.MAIN_APP, vm.state.value.route)
+        assertEquals(emptyList<AppRoute>(), vm.state.value.backStack)
+
+        vm.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE))
+        vm.onEvent(AuthUiEvent.Navigate(AppRoute.FERTILIZER_PREVIEW))
+        vm.onEvent(AuthUiEvent.Navigate(AppRoute.FERTILIZER_ENTRY))
+        assertEquals(AppRoute.FERTILIZER_ENTRY, vm.state.value.route)
+        assertEquals(
+            listOf(AppRoute.MAIN_APP, AppRoute.CROP_WORKSPACE, AppRoute.FERTILIZER_PREVIEW),
+            vm.state.value.backStack,
+        )
+
+        vm.onEvent(AuthUiEvent.NavigateBack)
+        assertEquals(AppRoute.FERTILIZER_PREVIEW, vm.state.value.route)
+        assertEquals(listOf(AppRoute.MAIN_APP, AppRoute.CROP_WORKSPACE), vm.state.value.backStack)
+
+        vm.onEvent(AuthUiEvent.NavigateBack)
+        assertEquals(AppRoute.CROP_WORKSPACE, vm.state.value.route)
+        assertEquals(listOf(AppRoute.MAIN_APP), vm.state.value.backStack)
+
+        vm.onEvent(AuthUiEvent.NavigateBack)
+        assertEquals(AppRoute.MAIN_APP, vm.state.value.route)
+        assertEquals(emptyList<AppRoute>(), vm.state.value.backStack)
+        Unit
+    }
 }

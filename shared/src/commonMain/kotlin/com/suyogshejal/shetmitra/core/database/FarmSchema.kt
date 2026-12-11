@@ -276,8 +276,19 @@ val FARM_MIGRATION_3_TO_4: SchemaMigration = SqlSchemaMigration(
     ),
 )
 
+val FARM_MIGRATION_4_TO_5: SchemaMigration = SqlSchemaMigration(
+    fromVersion = 4,
+    toVersion = 5,
+    statements = listOf(
+        "ALTER TABLE fertilizer_products ADD COLUMN bag_weight_kg REAL;",
+        "ALTER TABLE fertilizer_products ADD COLUMN custom_unit_label TEXT NOT NULL DEFAULT '';",
+        "ALTER TABLE fertilizer_products ADD COLUMN photo_uri TEXT;",
+    ),
+)
+
 val DEFAULT_DATABASE_MIGRATIONS: List<SchemaMigration> = listOf(
     FARM_MIGRATION_1_TO_2,
     FARM_MIGRATION_2_TO_3,
     FARM_MIGRATION_3_TO_4,
+    FARM_MIGRATION_4_TO_5,
 )

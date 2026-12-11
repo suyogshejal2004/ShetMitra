@@ -17,7 +17,7 @@ actual fun rememberMediaLauncher(onResult: (MediaPickResult) -> Unit): MediaLaun
                 onResult(MediaPickResult.Error("camera_unavailable"))
             }
 
-            override fun launchGallery(allowMultiple: Boolean) {
+            override fun launchGallery(allowMultiple: Boolean, maxItems: Int) {
                 onResult(MediaPickResult.Error("gallery_unavailable"))
             }
         }

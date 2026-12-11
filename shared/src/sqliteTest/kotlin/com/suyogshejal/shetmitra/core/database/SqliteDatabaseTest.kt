@@ -311,8 +311,8 @@ class SqliteDatabaseTest {
         v1.metadataStore.put("legacy_key", "preserved")
         v1.close()
 
-        val v2 = SqliteDatabaseEngine(path, DatabaseConfig(version = 4, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
-        assertEquals(4, v2.currentSchemaVersion())
+        val v2 = SqliteDatabaseEngine(path, DatabaseConfig(version = 5, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
+        assertEquals(5, v2.currentSchemaVersion())
         assertEquals("preserved", v2.metadataStore.get("legacy_key").getOrNull())
 
         v2.farmStore.upsertFarm(
@@ -357,23 +357,119 @@ class SqliteDatabaseTest {
                 appliedArea = 3.0,
                 areaUnit = AreaUnit.ACRE,
                 applicationMethod = ApplicationMethod.DRIP_FERTIGATION,
-                products = listOf(FertilizerProductEntry("fp1", "fs1", "Urea", FertilizerType.CHEMICAL, "", 25.0, FertilizerQuantityUnit.KG, 400.0)),
-                totalExpense = 400.0,
+                products = listOf(
+                    FertilizerProductEntry(
+                        id = "fp1",
+                        sessionId = "fs1",
+                        productName = "Urea",
+                        fertilizerType = FertilizerType.CHEMICAL,
+                        brand = "",
+                        quantity = 2.0,
+                        quantityUnit = FertilizerQuantityUnit.BAG,
+                        bagWeightKg = 50.0,
+                        productCost = 600.0,
+                        photoUri = "/tmp/urea.jpg",
+                    ),
+                ),
+                totalExpense = 600.0,
                 createdAtEpochMs = 160L,
                 updatedAtEpochMs = 160L,
             ),
         )
         v2.close()
 
-        val reopened = SqliteDatabaseEngine(path, DatabaseConfig(version = 4, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
+        val reopened = SqliteDatabaseEngine(path, DatabaseConfig(version = 5, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
         assertEquals(1, reopened.farmStore.observeFarms(false).first().size)
         assertEquals(1, reopened.farmStore.observePlots("f1").first().size)
         assertEquals(1, reopened.farmStore.observeEstablishments("f1").first().size)
         assertEquals(1, reopened.farmStore.observeCycles("e1").first().size)
         assertEquals(1200.0, reopened.farmStore.observeRecords("c1").first().first().amount)
         assertEquals(1, reopened.farmStore.observeProgressPhotos("c1").first().size)
-        assertEquals(1, reopened.farmStore.observeFertilizerSessions("c1").first().first().products.size)
+        val fertProducts = reopened.farmStore.observeFertilizerSessions("c1").first().first().products
+        assertEquals(1, fertProducts.size)
+        assertEquals(FertilizerQuantityUnit.BAG, fertProducts.first().quantityUnit)
+        assertEquals(50.0, fertProducts.first().bagWeightKg)
+        assertEquals("/tmp/urea.jpg", fertProducts.first().photoUri)
+
+        // Edit existing fertilizer session: update bag size, add second product, multi-photo, and verify persistence after reopen
+        val updatedSession = FertilizerSession(
+            id = "fs1",
+            establishmentId = "e1",
+            cycleId = "c1",
+            plotId = "p1",
+            appliedAtEpochMs = 175L,
+            appliedArea = 4.0,
+            areaUnit = AreaUnit.ACRE,
+            applicationMethod = ApplicationMethod.SOIL,
+            notes = "Updated dose",
+            productCostTotal = 1600.0,
+            labourCost = 350.0,
+            otherCost = null,
+            totalExpense = 1950.0,
+            photoUri = "/tmp/app1.webp\n/tmp/app2.webp",
+            products = listOf(
+                FertilizerProductEntry(
+                    id = "fp_fs1_0",
+                    sessionId = "fs1",
+                    productName = "Urea",
+                    fertilizerType = FertilizerType.CHEMICAL,
+                    brand = "",
+                    quantity = 3.0,
+                    quantityUnit = FertilizerQuantityUnit.BAG,
+                    bagWeightKg = 50.0,
+                    productCost = 900.0,
+                    photoUri = "/tmp/urea2.webp",
+                ),
+                FertilizerProductEntry(
+                    id = "fp_fs1_1",
+                    sessionId = "fs1",
+                    productName = "DAP",
+                    fertilizerType = FertilizerType.CHEMICAL,
+                    brand = "",
+                    quantity = 1.0,
+                    quantityUnit = FertilizerQuantityUnit.BAG,
+                    bagWeightKg = 45.0,
+                    productCost = 700.0,
+                ),
+            ),
+            createdAtEpochMs = 160L,
+            updatedAtEpochMs = 200L,
+        )
+        reopened.farmStore.upsertFertilizerSession(updatedSession)
+        reopened.farmStore.upsertRecordBySourceSession(
+            FarmRecord(
+                id = "rec_fert_fs1",
+                establishmentId = "e1",
+                cycleId = "c1",
+                plotId = "p1",
+                recordType = FarmRecordType.FERTILIZER,
+                title = "Urea, DAP",
+                notes = "Updated dose",
+                occurredAtEpochMs = 175L,
+                amount = 1950.0,
+                sourceSessionId = "fs1",
+                photoUri = updatedSession.photoUri,
+                createdAtEpochMs = 160L,
+                updatedAtEpochMs = 200L,
+            ),
+        )
         reopened.close()
+
+        val reopenedAfterEdit = SqliteDatabaseEngine(path, DatabaseConfig(version = 5, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
+        val sessionsAfterEdit = reopenedAfterEdit.farmStore.observeFertilizerSessions("c1").first()
+        assertEquals(1, sessionsAfterEdit.size)
+        val edited = sessionsAfterEdit.first()
+        assertEquals(4.0, edited.appliedArea)
+        assertEquals(ApplicationMethod.SOIL, edited.applicationMethod)
+        assertEquals(1950.0, edited.totalExpense)
+        assertEquals("Updated dose", edited.notes)
+        assertEquals(listOf("/tmp/app1.webp", "/tmp/app2.webp"), edited.photoUris)
+        assertEquals(2, edited.products.size)
+        assertEquals(45.0, edited.products[1].bagWeightKg)
+        val fertRecords = reopenedAfterEdit.farmStore.observeRecords("c1").first().filter { it.sourceSessionId == "fs1" }
+        assertEquals(1, fertRecords.size)
+        assertEquals(1950.0, fertRecords.first().amount)
+        reopenedAfterEdit.close()
         Unit
     }
 }

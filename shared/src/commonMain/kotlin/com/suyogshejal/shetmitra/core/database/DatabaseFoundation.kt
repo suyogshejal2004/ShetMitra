@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
 
 data class DatabaseConfig(
     val name: String = "shetkarimitra.db",
-    val version: Int = 4,
+    val version: Int = 5,
     val migrations: List<SchemaMigration> = DEFAULT_DATABASE_MIGRATIONS,
 )
 

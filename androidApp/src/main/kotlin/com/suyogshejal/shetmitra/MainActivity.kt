@@ -2,9 +2,12 @@ package com.suyogshejal.shetmitra
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import com.suyogshejal.shetmitra.core.auth.AndroidFirebaseAuthGateway
@@ -40,7 +43,12 @@ class MainActivity : ComponentActivity() {
                     ),
                 )
             }
-            App(container = container)
+            CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides this@MainActivity,
+                LocalOnBackPressedDispatcherOwner provides this@MainActivity,
+            ) {
+                App(container = container)
+            }
         }
     }
 }

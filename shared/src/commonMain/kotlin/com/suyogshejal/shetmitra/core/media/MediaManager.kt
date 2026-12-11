@@ -17,7 +17,7 @@ sealed interface MediaPickResult {
 
 interface MediaLauncher {
     fun launchCamera()
-    fun launchGallery(allowMultiple: Boolean = true)
+    fun launchGallery(allowMultiple: Boolean = true, maxItems: Int = 5)
 }
 
 @Composable

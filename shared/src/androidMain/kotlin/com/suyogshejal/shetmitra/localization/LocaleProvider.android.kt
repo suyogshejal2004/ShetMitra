@@ -3,8 +3,11 @@ package com.suyogshejal.shetmitra.localization
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -40,10 +43,15 @@ internal actual fun PlatformLocaleWrapper(
         val localizedContext = remember(context, localizedConfig) {
             context.createConfigurationContext(localizedConfig)
         }
-        CompositionLocalProvider(
-            LocalConfiguration provides localizedConfig,
-            LocalContext provides localizedContext,
-        ) {
+        val activityResultRegistryOwner = LocalActivityResultRegistryOwner.current
+        val backPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
+        val providedValues = buildList<ProvidedValue<*>> {
+            add(LocalConfiguration provides localizedConfig)
+            add(LocalContext provides localizedContext)
+            activityResultRegistryOwner?.let { add(LocalActivityResultRegistryOwner provides it) }
+            backPressedDispatcherOwner?.let { add(LocalOnBackPressedDispatcherOwner provides it) }
+        }
+        CompositionLocalProvider(*providedValues.toTypedArray()) {
             content()
         }
     }

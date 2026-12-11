@@ -636,4 +636,36 @@
     <string name="expense_linked_badge">जोडलेला</string>
     <string name="expense_total_cycle">हंगामाचा एकूण खर्च</string>
     <string name="action_save">जतन करा</string>
+
+    <string name="unit_bag">गोणी / पिशवी</string>
+    <string name="unit_quintal">क्विंटल (q)</string>
+    <string name="unit_other">इतर</string>
+    <string name="fert_unit_label">एकक</string>
+    <string name="fert_search_hint">खत शोधा (उदा. युरिया, डीएपी, पोटॅश)…</string>
+    <string name="fert_custom_option">इतर / कस्टम खत</string>
+    <string name="fert_num_bags">गोण्यांची संख्या</string>
+    <string name="fert_bag_weight_kg">प्रति गोणी वजन (किलो)</string>
+    <string name="fert_bag_total_fmt">%1$s किलो (%2$s क्विंटल)</string>
+    <string name="fert_custom_unit_label">कस्टम एककाचे नाव</string>
+    <string name="fert_total_used_title">एकूण वापरलेले खत</string>
+    <string name="fert_total_row_label">एकूण</string>
+    <string name="fert_total_mass_fmt">%1$s किलो / %2$s क्विंटल</string>
+    <string name="fert_total_volume_fmt">%1$s लिटर</string>
+    <string name="fert_products_section">खत उत्पादने</string>
+    <string name="fert_app_details_section">वापर तपशील</string>
+    <string name="fert_expense_section">खर्च तपशील</string>
+    <string name="fert_attach_photo">खताचा / वापराचा फोटो (ऐच्छिक)</string>
+    <string name="fert_remove_photo">काढा</string>
+    <string name="fert_replace_photo">बदला</string>
+    <string name="fert_saved_success">खत नोंद जतन झाली</string>
+    <string name="fert_product_summary_bag_fmt">%1$s गोण्या × %2$s किलो</string>
+    <string name="fert_product_photo_label">खताचा फोटो (ऐच्छिक)</string>
+    <string name="fert_app_photos_label">वापराचे फोटो (कमाल ३)</string>
+    <string name="fert_app_photos_hint">बिल, खताची गोणी किंवा शेताचा फोटो</string>
+    <string name="fert_add_more_photo">फोटो जोडा</string>
+    <string name="photo_preview_title">फोटो पहा</string>
+    <string name="fert_preview_title">खत तपशील</string>
+    <string name="fert_edit_title">खत नोंद सुधारा</string>
+    <string name="fert_edit_action">नोंद सुधारा</string>
+    <string name="fert_view_details">तपशील पहा</string>
 </resources>

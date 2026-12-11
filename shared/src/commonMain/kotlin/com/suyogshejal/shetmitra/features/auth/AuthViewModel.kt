@@ -23,6 +23,8 @@ enum class AppRoute {
     FARM_LIST,
     FARM_DETAIL,
     CROP_WORKSPACE,
+    FERTILIZER_PREVIEW,
+    FERTILIZER_ENTRY,
     SEASON_COMPARISON,
     COMPONENT_SHOWCASE,
     RESPONSIVE_SHOWCASE,
@@ -30,6 +32,7 @@ enum class AppRoute {
 
 data class AuthUiState(
     val route: AppRoute = AppRoute.SPLASH,
+    val backStack: List<AppRoute> = emptyList(),
     val sessionState: AuthSessionState = AuthSessionState.Initializing,
     val fullName: String = "",
     val email: String = "",
@@ -54,6 +57,7 @@ sealed interface AuthUiEvent {
     data object Initialize : AuthUiEvent
     data object CompleteOnboarding : AuthUiEvent
     data class Navigate(val route: AppRoute) : AuthUiEvent
+    data object NavigateBack : AuthUiEvent
     data class UpdateFullName(val value: String) : AuthUiEvent
     data class UpdateEmail(val value: String) : AuthUiEvent
     data class UpdatePassword(val value: String) : AuthUiEvent
@@ -105,6 +109,7 @@ class AuthViewModel(
             AuthUiEvent.Initialize -> initializeSession()
             AuthUiEvent.CompleteOnboarding -> completeOnboarding()
             is AuthUiEvent.Navigate -> navigateTo(event.route)
+            AuthUiEvent.NavigateBack -> navigateBack()
             is AuthUiEvent.UpdateFullName -> updateState { copy(fullName = event.value, nameError = null, bannerError = null) }
             is AuthUiEvent.UpdateEmail -> updateState { copy(email = event.value, emailError = null, bannerError = null) }
             is AuthUiEvent.UpdatePassword -> updateState { copy(password = event.value, passwordError = null, bannerError = null) }
@@ -145,6 +150,7 @@ class AuthViewModel(
                 copy(
                     sessionState = session,
                     route = targetRoute,
+                    backStack = emptyList(),
                     bannerError = (session as? AuthSessionState.RecoverableError)?.error,
                 )
             }
@@ -154,14 +160,62 @@ class AuthViewModel(
     private fun completeOnboarding() {
         launchSafely {
             repository.markOnboardingCompleted()
-            updateState { copy(route = AppRoute.LOGIN, bannerError = null) }
+            updateState { copy(route = AppRoute.LOGIN, backStack = emptyList(), bannerError = null) }
         }
     }
 
     private fun navigateTo(target: AppRoute) {
         updateState {
+            if (route == target) return@updateState this
+            val nextStack = when {
+                target == AppRoute.MAIN_APP || target == AppRoute.LOGIN -> emptyList()
+                target in backStack -> backStack.take(backStack.indexOf(target))
+                route == AppRoute.SPLASH || route == AppRoute.ONBOARDING -> backStack
+                else -> backStack + route
+            }
             copy(
                 route = target,
+                backStack = nextStack,
+                bannerError = null,
+                nameError = null,
+                emailError = null,
+                passwordError = null,
+                confirmPasswordError = null,
+                termsError = false,
+                showGuestOfflineFallback = false,
+                passwordUpdated = false,
+            )
+        }
+    }
+
+    private fun navigateBack() {
+        updateState {
+            val (previousRoute, remainingStack) = if (backStack.isNotEmpty()) {
+                backStack.last() to backStack.dropLast(1)
+            } else {
+                val fallback = when (route) {
+                    AppRoute.CREATE_ACCOUNT,
+                    AppRoute.FORGOT_PASSWORD -> AppRoute.LOGIN
+                    AppRoute.FERTILIZER_PREVIEW -> AppRoute.CROP_WORKSPACE
+                    AppRoute.FERTILIZER_ENTRY,
+                    AppRoute.SEASON_COMPARISON -> AppRoute.CROP_WORKSPACE
+                    AppRoute.ADD_CROP_WIZARD,
+                    AppRoute.FARM_LIST,
+                    AppRoute.FARM_DETAIL,
+                    AppRoute.CROP_WORKSPACE,
+                    AppRoute.COMPONENT_SHOWCASE,
+                    AppRoute.RESPONSIVE_SHOWCASE -> AppRoute.MAIN_APP
+                    AppRoute.SPLASH,
+                    AppRoute.ONBOARDING,
+                    AppRoute.LOGIN,
+                    AppRoute.EMAIL_VERIFICATION,
+                    AppRoute.MAIN_APP -> null
+                } ?: return@updateState this
+                fallback to emptyList()
+            }
+            copy(
+                route = previousRoute,
+                backStack = remainingStack,
                 bannerError = null,
                 nameError = null,
                 emailError = null,
@@ -283,6 +337,7 @@ class AuthViewModel(
                 bannerError = null,
                 showGuestOfflineFallback = false,
                 route = AppRoute.MAIN_APP,
+                backStack = emptyList(),
             )
         }
     }
@@ -414,6 +469,7 @@ class AuthViewModel(
                         isSubmitting = false,
                         sessionState = AuthSessionState.Unauthenticated,
                         route = AppRoute.LOGIN,
+                        backStack = emptyList(),
                         password = "",
                         confirmPassword = "",
                     )
@@ -434,6 +490,7 @@ class AuthViewModel(
                     isSubmitting = false,
                     sessionState = AuthSessionState.Unauthenticated,
                     route = AppRoute.LOGIN,
+                    backStack = emptyList(),
                     password = "",
                     confirmPassword = "",
                 )
@@ -454,6 +511,7 @@ class AuthViewModel(
                 isSubmitting = false,
                 sessionState = session,
                 route = nextRoute,
+                backStack = emptyList(),
                 password = "",
                 confirmPassword = "",
                 bannerError = null,

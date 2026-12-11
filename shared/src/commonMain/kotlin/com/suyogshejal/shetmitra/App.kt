@@ -28,6 +28,7 @@ import com.suyogshejal.shetmitra.core.design.preview.ResponsiveLayoutShowcaseScr
 import com.suyogshejal.shetmitra.core.design.theme.AppTheme
 import com.suyogshejal.shetmitra.core.design.theme.ShetkariMitraTheme
 import com.suyogshejal.shetmitra.core.di.AppContainer
+import com.suyogshejal.shetmitra.core.navigation.PlatformBackHandler
 import com.suyogshejal.shetmitra.features.auth.AppRoute
 import com.suyogshejal.shetmitra.features.auth.AuthUiEvent
 import com.suyogshejal.shetmitra.features.auth.AuthViewModel
@@ -45,6 +46,8 @@ import com.suyogshejal.shetmitra.features.farm.ui.FarmHomeBody
 import com.suyogshejal.shetmitra.features.farm.ui.FarmListScreen
 import com.suyogshejal.shetmitra.features.farm.ui.FarmUiEvent
 import com.suyogshejal.shetmitra.features.farm.ui.FarmViewModel
+import com.suyogshejal.shetmitra.features.farm.ui.FertilizerPreviewScreen
+import com.suyogshejal.shetmitra.features.farm.ui.KhatNondvaScreen
 import com.suyogshejal.shetmitra.features.farm.ui.SeasonComparisonScreen
 import com.suyogshejal.shetmitra.localization.AppLocaleProvider
 import org.jetbrains.compose.resources.stringResource
@@ -85,6 +88,29 @@ fun App(
                     is AuthSessionState.EmailVerificationRequired -> session.user.uid
                     else -> null
                 }
+                var selectedHomeTab by remember { mutableStateOf("farms") }
+                var previewFertilizerSessionId by remember { mutableStateOf<String?>(null) }
+
+                PlatformBackHandler(
+                    enabled = when (uiState.route) {
+                        AppRoute.MAIN_APP -> selectedHomeTab != "farms"
+                        AppRoute.SPLASH,
+                        AppRoute.ONBOARDING,
+                        AppRoute.LOGIN,
+                        AppRoute.EMAIL_VERIFICATION,
+                        AppRoute.ADD_CROP_WIZARD -> false
+                        else -> true
+                    },
+                ) {
+                    when (uiState.route) {
+                        AppRoute.MAIN_APP -> selectedHomeTab = "farms"
+                        AppRoute.FERTILIZER_ENTRY -> {
+                            farmViewModel.onEvent(FarmUiEvent.SetEditingFertilizerSession(null))
+                            authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                        }
+                        else -> authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                    }
+                }
 
                 Crossfade(targetState = uiState.route, label = "appRoute") { route ->
                     when (route) {
@@ -118,8 +144,6 @@ fun App(
                             )
                         }
                         AppRoute.MAIN_APP -> {
-                            var selectedHomeTab by remember { mutableStateOf("farms") }
-
                             val destinations = listOf(
                                 NavigationItem(
                                     id = "farms",
@@ -189,7 +213,7 @@ fun App(
                                 farmViewModel.onEvent(FarmUiEvent.SelectEstablishment(estId))
                                 authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE))
                             },
-                            onClose = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.MAIN_APP)) },
+                            onClose = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
                         )
                         AppRoute.FARM_LIST -> FarmListScreen(
                             uiState = farmUiState,
@@ -197,7 +221,7 @@ fun App(
                             language = activeLanguage,
                             onEvent = farmViewModel::onEvent,
                             onOpenFarm = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FARM_DETAIL)) },
-                            onBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.MAIN_APP)) },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
                         )
                         AppRoute.FARM_DETAIL -> FarmDetailScreen(
                             uiState = farmUiState,
@@ -205,14 +229,46 @@ fun App(
                             language = activeLanguage,
                             onEvent = farmViewModel::onEvent,
                             onOpenWorkspace = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE)) },
-                            onBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FARM_LIST)) },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
                         )
                         AppRoute.CROP_WORKSPACE -> CropWorkspaceScreen(
                             uiState = farmUiState,
                             language = activeLanguage,
                             onEvent = farmViewModel::onEvent,
+                            onOpenFertilizerPreview = { session ->
+                                previewFertilizerSessionId = session.id
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FERTILIZER_PREVIEW))
+                            },
+                            onOpenFertilizerEntry = { session ->
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingFertilizerSession(session))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FERTILIZER_ENTRY))
+                            },
                             onOpenComparison = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.SEASON_COMPARISON)) },
-                            onBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FARM_DETAIL)) },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
+                        )
+                        AppRoute.FERTILIZER_PREVIEW -> FertilizerPreviewScreen(
+                            uiState = farmUiState,
+                            sessionId = previewFertilizerSessionId,
+                            language = activeLanguage,
+                            onEdit = { session ->
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingFertilizerSession(session))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FERTILIZER_ENTRY))
+                            },
+                            onDelete = { sessionId ->
+                                farmViewModel.onEvent(FarmUiEvent.DeleteFertilizerSession(sessionId))
+                            },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
+                        )
+                        AppRoute.FERTILIZER_ENTRY -> KhatNondvaScreen(
+                            uiState = farmUiState,
+                            initialSession = farmUiState.editingFertilizerSession,
+                            effects = farmViewModel.effects,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onDone = {
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingFertilizerSession(null))
+                                authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                            },
                         )
                         AppRoute.SEASON_COMPARISON -> SeasonComparisonScreen(
                             uiState = farmUiState,
@@ -222,7 +278,7 @@ fun App(
                                 farmViewModel.onEvent(FarmUiEvent.SelectCycle(cycleId))
                                 authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE))
                             },
-                            onBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE)) },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
                         )
                         AppRoute.COMPONENT_SHOWCASE -> Column(
                             modifier = Modifier
@@ -232,7 +288,7 @@ fun App(
                         ) {
                             AppTopBar(
                                 title = stringResource(Res.string.showcase_title),
-                                onNavigateBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.MAIN_APP)) },
+                                onNavigateBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
                             )
                             ComponentShowcaseScreen(
                                 themeManager = container.themeManager,
@@ -247,7 +303,7 @@ fun App(
                         ) {
                             AppTopBar(
                                 title = stringResource(Res.string.responsive_title),
-                                onNavigateBack = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.MAIN_APP)) },
+                                onNavigateBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
                             )
                             ResponsiveLayoutShowcaseScreen(
                                 themeManager = container.themeManager,

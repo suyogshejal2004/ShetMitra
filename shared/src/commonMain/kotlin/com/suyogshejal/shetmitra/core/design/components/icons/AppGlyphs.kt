@@ -36,6 +36,8 @@ enum class AppGlyphKind {
     HOME,
     RECORDS,
     SETTINGS,
+    CAMERA,
+    GALLERY,
 }
 
 @Composable
@@ -147,6 +149,36 @@ fun AppGlyph(
             AppGlyphKind.SETTINGS -> {
                 drawCircle(tint, radius = w * 0.36f, style = Stroke(stroke))
                 drawCircle(tint, radius = w * 0.13f)
+            }
+            AppGlyphKind.CAMERA -> {
+                drawRoundRect(
+                    tint,
+                    topLeft = Offset(w * 0.12f, h * 0.28f),
+                    size = Size(w * 0.76f, h * 0.52f),
+                    cornerRadius = CornerRadius(w * 0.1f),
+                    style = Stroke(stroke),
+                )
+                drawRoundRect(
+                    tint,
+                    topLeft = Offset(w * 0.34f, h * 0.18f),
+                    size = Size(w * 0.32f, h * 0.1f),
+                    cornerRadius = CornerRadius(w * 0.04f),
+                    style = Stroke(stroke),
+                )
+                drawCircle(tint, radius = w * 0.16f, center = Offset(w * 0.5f, h * 0.54f), style = Stroke(stroke))
+            }
+            AppGlyphKind.GALLERY -> {
+                drawRoundRect(
+                    tint,
+                    topLeft = Offset(w * 0.14f, h * 0.18f),
+                    size = Size(w * 0.72f, h * 0.64f),
+                    cornerRadius = CornerRadius(w * 0.1f),
+                    style = Stroke(stroke),
+                )
+                drawCircle(tint, radius = w * 0.08f, center = Offset(w * 0.34f, h * 0.38f))
+                drawLine(tint, Offset(w * 0.22f, h * 0.72f), Offset(w * 0.44f, h * 0.52f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.44f, h * 0.52f), Offset(w * 0.6f, h * 0.64f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.6f, h * 0.64f), Offset(w * 0.78f, h * 0.46f), stroke, StrokeCap.Round)
             }
         }
     }

@@ -10,6 +10,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -22,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -81,7 +85,12 @@ fun AppTextField(
             trailingIcon = trailingIcon,
             label = {
                 Row {
-                    Text(text = label, style = AppTheme.typography.label)
+                    Text(
+                        text = label,
+                        style = AppTheme.typography.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     if (required) {
                         Text(
                             text = " *",
@@ -296,6 +305,7 @@ fun AppTextArea(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> AppDropdown(
     label: String,
@@ -311,7 +321,11 @@ fun <T> AppDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier) {
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { if (enabled) expanded = !expanded },
+        modifier = modifier,
+    ) {
         AppTextField(
             value = selectedOption?.let(optionLabel).orEmpty(),
             onValueChange = {},
@@ -326,16 +340,12 @@ fun <T> AppDropdown(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = enabled) { expanded = true },
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clickable(enabled = enabled) { expanded = true },
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled),
         )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            modifier = Modifier.exposedDropdownSize(matchAnchorWidth = true),
             containerColor = AppTheme.colors.surface,
         ) {
             options.forEach { option ->

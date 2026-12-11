@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -464,17 +466,44 @@ fun AddProgressPhotoSheet(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(
-                    text = stringResource(Res.string.photo_take_camera),
+                Surface(
                     onClick = { launcher.launchCamera() },
-                    modifier = Modifier.weight(1f),
-                )
-                PrimaryButton(
-                    text = stringResource(Res.string.photo_pick_gallery),
+                    shape = AppTheme.shapes.button,
+                    color = AppTheme.colors.primaryContainer,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = spacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides AppTheme.colors.onPrimaryContainer) {
+                            AppGlyph(kind = AppGlyphKind.CAMERA, size = 20.dp)
+                            Spacer(modifier = Modifier.width(spacing.xs))
+                            Text(
+                                text = stringResource(Res.string.photo_take_camera),
+                                style = AppTheme.typography.label,
+                            )
+                        }
+                    }
+                }
+                Surface(
                     onClick = { launcher.launchGallery(allowMultiple = true) },
-                    modifier = Modifier.weight(1f),
-                )
+                    shape = AppTheme.shapes.button,
+                    color = AppTheme.colors.surfaceVariant,
+                    border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AppGlyph(
+                            kind = AppGlyphKind.GALLERY,
+                            size = 20.dp,
+                            contentDescription = stringResource(Res.string.photo_pick_gallery),
+                        )
+                    }
+                }
             }
 
             AnimatedVisibility(visible = permissionDenied) {

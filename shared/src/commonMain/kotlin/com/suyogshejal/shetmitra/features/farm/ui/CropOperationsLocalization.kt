@@ -68,10 +68,13 @@ import shetmitra.shared.generated.resources.stage_land_prep
 import shetmitra.shared.generated.resources.stage_maturity_ripening
 import shetmitra.shared.generated.resources.stage_tillering
 import shetmitra.shared.generated.resources.stage_vegetative
+import shetmitra.shared.generated.resources.unit_bag
 import shetmitra.shared.generated.resources.unit_gram
 import shetmitra.shared.generated.resources.unit_kilogram
 import shetmitra.shared.generated.resources.unit_liter
 import shetmitra.shared.generated.resources.unit_ml
+import shetmitra.shared.generated.resources.unit_other
+import shetmitra.shared.generated.resources.unit_quintal
 
 @Composable
 fun CropStage.localizedLabel(): String = when (this) {
@@ -121,10 +124,13 @@ fun ApplicationMethod.localizedLabel(): String = when (this) {
 
 @Composable
 fun FertilizerQuantityUnit.localizedLabel(): String = when (this) {
+    FertilizerQuantityUnit.BAG -> stringResource(Res.string.unit_bag)
     FertilizerQuantityUnit.KG -> stringResource(Res.string.unit_kilogram)
+    FertilizerQuantityUnit.QUINTAL -> stringResource(Res.string.unit_quintal)
     FertilizerQuantityUnit.GRAM -> stringResource(Res.string.unit_gram)
     FertilizerQuantityUnit.LITER -> stringResource(Res.string.unit_liter)
     FertilizerQuantityUnit.ML -> stringResource(Res.string.unit_ml)
+    FertilizerQuantityUnit.OTHER -> stringResource(Res.string.unit_other)
 }
 
 @Composable

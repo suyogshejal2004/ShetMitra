@@ -1,6 +1,7 @@
 package com.suyogshejal.shetmitra.features.farm.ui
 
 import androidx.compose.animation.AnimatedContent
+import com.suyogshejal.shetmitra.core.navigation.PlatformBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -195,6 +196,17 @@ fun AddCropWizardScreen(
     val resolvedVariety = if (isOtherVarietySelected) customVarietyName.trim() else selectedVariety.orEmpty()
 
     val hasUnsavedInput = areaText.isNotBlank() || isOtherCropSelected && customCropName.isNotBlank() || step > 1
+
+    PlatformBackHandler(enabled = !showDiscardDialog) {
+        when (step) {
+            in 2..4 -> step -= 1
+            5 -> {
+                onEvent(FarmUiEvent.ResetWizardState)
+                onClose()
+            }
+            else -> if (hasUnsavedInput) showDiscardDialog = true else onClose()
+        }
+    }
 
     val stepTitle = when (step) {
         1 -> stringResource(Res.string.wizard_step1_title)

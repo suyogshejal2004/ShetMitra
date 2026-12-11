@@ -6,10 +6,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
 import platform.AVFoundation.AVAuthorizationStatusDenied
@@ -24,6 +26,7 @@ import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
+import platform.Foundation.dataWithBytes
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
 import platform.UIKit.UIApplication
@@ -83,7 +86,7 @@ private class IosMediaLauncher(
         }
     }
 
-    override fun launchGallery(allowMultiple: Boolean) {
+    override fun launchGallery(allowMultiple: Boolean, maxItems: Int) {
         presentPicker(UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypePhotoLibrary)
     }
 
@@ -130,14 +133,33 @@ private class IosMediaLauncher(
 
     @OptIn(ExperimentalForeignApi::class)
     private fun saveIosImage(image: UIImage): PersistedMedia? {
-        val data = UIImageJPEGRepresentation(image, 0.82) ?: return null
+        val jpegData = UIImageJPEGRepresentation(image, 0.88) ?: return null
         val docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true)
             .firstOrNull() as? String ?: return null
         val dir = "$docs/crop_media"
         NSFileManager.defaultManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+
+        val jpegBytes = jpegData.bytes?.readBytes(jpegData.length.toInt())
+        val webpData = jpegBytes?.let { bytes ->
+            runCatching {
+                Image.makeFromEncoded(bytes).encodeToData(EncodedImageFormat.WEBP, 76)
+            }.getOrNull()
+        }
+        if (webpData != null) {
+            val webpBytes = webpData.bytes
+            val path = "$dir/crop_${Random.nextInt(100_000, 999_999)}.webp"
+            val nsData = webpBytes.usePinned { pinned ->
+                NSData.dataWithBytes(pinned.addressOf(0), webpBytes.size.toULong())
+            }
+            if (nsData.writeToFile(path, atomically = true)) {
+                return PersistedMedia(localPath = path, byteSize = webpBytes.size.toLong())
+            }
+        }
+
+        val fallbackData = UIImageJPEGRepresentation(image, 0.68) ?: return null
         val path = "$dir/crop_${Random.nextInt(100_000, 999_999)}.jpg"
-        val ok = data.writeToFile(path, atomically = true)
-        return if (ok) PersistedMedia(localPath = path, byteSize = data.length.toLong()) else null
+        val ok = fallbackData.writeToFile(path, atomically = true)
+        return if (ok) PersistedMedia(localPath = path, byteSize = fallbackData.length.toLong()) else null
     }
 }
 

@@ -28,7 +28,9 @@ import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerCatalog
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerProductEntry
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityCalculator
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerType
@@ -410,5 +412,30 @@ class FarmSystemTest {
         assertEquals(1, repo.observeRecords(bahar1.id).first().size)
         assertEquals("spr1", repo.observeRecords(bahar1.id).first().first().sourceSessionId)
         Unit
+    }
+
+    @Test
+    fun fertilizerQuantityCalculatorHandlesBagsQuintalsAndIncompatibleUnits() {
+        val urea = FertilizerProductEntry("1", "s1", "Urea", FertilizerType.CHEMICAL, "", 2.0, FertilizerQuantityUnit.BAG, bagWeightKg = 50.0)
+        val dap = FertilizerProductEntry("2", "s1", "DAP", FertilizerType.CHEMICAL, "", 1.0, FertilizerQuantityUnit.BAG, bagWeightKg = 50.0)
+        val potash = FertilizerProductEntry("3", "s1", "Potash", FertilizerType.CHEMICAL, "", 1.0, FertilizerQuantityUnit.BAG, bagWeightKg = 50.0)
+        val humic = FertilizerProductEntry("4", "s1", "Humic Acid", FertilizerType.BIOFERTILIZER, "", 2.5, FertilizerQuantityUnit.LITER)
+        val custom = FertilizerProductEntry("5", "s1", "Bio Granules", FertilizerType.ORGANIC, "", 3.0, FertilizerQuantityUnit.OTHER, customUnitLabel = "bucket")
+
+        val massOnly = FertilizerQuantityCalculator.summarize(listOf(urea, dap, potash))
+        assertEquals(200.0, massOnly.totalMassKg)
+        assertEquals(2.0, massOnly.totalMassQuintals)
+        assertNull(massOnly.totalVolumeLiters)
+
+        val mixed = FertilizerQuantityCalculator.summarize(listOf(urea, dap, potash, humic, custom))
+        assertEquals(200.0, mixed.totalMassKg)
+        assertEquals(2.0, mixed.totalMassQuintals)
+        assertEquals(2.5, mixed.totalVolumeLiters)
+        assertEquals(3.0, mixed.otherTotalsByUnit["bucket"])
+
+        assertEquals(150.0, FertilizerQuantityCalculator.toMassKg(1.5, FertilizerQuantityUnit.QUINTAL))
+        assertEquals(0.5, FertilizerQuantityCalculator.toMassKg(500.0, FertilizerQuantityUnit.GRAM))
+        assertNull(FertilizerQuantityCalculator.toMassKg(0.0, FertilizerQuantityUnit.KG))
+        assertTrue(FertilizerCatalog.items.any { it.englishName.contains("Urea") })
     }
 }

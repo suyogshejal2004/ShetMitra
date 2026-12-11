@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,6 +66,8 @@ import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityCalculator
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
 import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
 import com.suyogshejal.shetmitra.features.farm.domain.SeasonComparisonEngine
@@ -91,6 +94,7 @@ import shetmitra.shared.generated.resources.delete_session_title
 import shetmitra.shared.generated.resources.expense_linked_badge
 import shetmitra.shared.generated.resources.expense_total_cycle
 import shetmitra.shared.generated.resources.farm_notes_label
+import shetmitra.shared.generated.resources.fert_view_details
 import shetmitra.shared.generated.resources.obs_add_title
 import shetmitra.shared.generated.resources.photo_add_title
 import shetmitra.shared.generated.resources.photo_filter_all
@@ -123,6 +127,8 @@ fun CropWorkspaceScreen(
     uiState: FarmUiState,
     language: AppLanguage,
     onEvent: (FarmUiEvent) -> Unit,
+    onOpenFertilizerPreview: (FertilizerSession) -> Unit,
+    onOpenFertilizerEntry: (FertilizerSession?) -> Unit,
     onOpenComparison: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -134,8 +140,6 @@ fun CropWorkspaceScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showQuickAddMenu by remember { mutableStateOf(false) }
     var showAddPhotoSheet by remember { mutableStateOf(false) }
-    var editingFertilizer by remember { mutableStateOf<FertilizerSession?>(null) }
-    var showFertilizerSheet by remember { mutableStateOf(false) }
     var editingSpray by remember { mutableStateOf<SpraySession?>(null) }
     var showSpraySheet by remember { mutableStateOf(false) }
     var editingObservation by remember { mutableStateOf<CropObservation?>(null) }
@@ -211,10 +215,7 @@ fun CropWorkspaceScreen(
                                     onQuickAction = { action ->
                                         when (action) {
                                             QuickAddAction.PROGRESS_PHOTO -> showAddPhotoSheet = true
-                                            QuickAddAction.FERTILIZER -> {
-                                                editingFertilizer = null
-                                                showFertilizerSheet = true
-                                            }
+                                            QuickAddAction.FERTILIZER -> onOpenFertilizerEntry(null)
                                             QuickAddAction.SPRAY -> {
                                                 editingSpray = null
                                                 showSpraySheet = true
@@ -240,10 +241,8 @@ fun CropWorkspaceScreen(
                                 2 -> WorkspaceActivitiesTab(
                                     uiState = uiState,
                                     language = language,
-                                    onEditFertilizer = {
-                                        editingFertilizer = it
-                                        showFertilizerSheet = true
-                                    },
+                                    onPreviewFertilizer = onOpenFertilizerPreview,
+                                    onEditFertilizer = { onOpenFertilizerEntry(it) },
                                     onEditSpray = {
                                         editingSpray = it
                                         showSpraySheet = true
@@ -284,10 +283,7 @@ fun CropWorkspaceScreen(
                 showQuickAddMenu = false
                 when (action) {
                     QuickAddAction.PROGRESS_PHOTO -> showAddPhotoSheet = true
-                    QuickAddAction.FERTILIZER -> {
-                        editingFertilizer = null
-                        showFertilizerSheet = true
-                    }
+                    QuickAddAction.FERTILIZER -> onOpenFertilizerEntry(null)
                     QuickAddAction.SPRAY -> {
                         editingSpray = null
                         showSpraySheet = true
@@ -322,22 +318,6 @@ fun CropWorkspaceScreen(
                     )
                 }
                 showAddPhotoSheet = false
-            },
-        )
-    }
-
-    if (showFertilizerSheet && est != null) {
-        FertilizerFormSheet(
-            initial = editingFertilizer,
-            defaultArea = est.cultivationArea,
-            defaultAreaUnit = est.areaUnit,
-            recentProducts = uiState.recentFertilizerProducts,
-            language = language,
-            isSubmitting = uiState.isSubmitting,
-            onDismiss = { showFertilizerSheet = false },
-            onSave = { event ->
-                onEvent(event)
-                showFertilizerSheet = false
             },
         )
     }
@@ -612,6 +592,7 @@ private fun WorkspaceOverviewTab(
 private fun WorkspaceActivitiesTab(
     uiState: FarmUiState,
     language: AppLanguage,
+    onPreviewFertilizer: (FertilizerSession) -> Unit,
     onEditFertilizer: (FertilizerSession) -> Unit,
     onEditSpray: (SpraySession) -> Unit,
     onEditObservation: (CropObservation) -> Unit,
@@ -652,7 +633,11 @@ private fun WorkspaceActivitiesTab(
         Column(verticalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.animateContentSize()) {
             if (showFert) {
                 uiState.fertilizerSessions.forEach { session ->
-                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPreviewFertilizer(session) },
+                    ) {
                         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -667,8 +652,13 @@ private fun WorkspaceActivitiesTab(
                                 )
                             }
                             session.products.forEach { prod ->
+                                val qtyText = if (prod.quantityUnit == FertilizerQuantityUnit.BAG) {
+                                    "${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()} × ${LocaleFormatter.formatDecimal(prod.bagWeightKg ?: FertilizerQuantityCalculator.DEFAULT_BAG_WEIGHT_KG, 0, language)} kg"
+                                } else {
+                                    "${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()}"
+                                }
                                 Text(
-                                    text = "${prod.productName} • ${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()}",
+                                    text = "${prod.productName} • $qtyText",
                                     style = AppTheme.typography.title,
                                     color = AppTheme.colors.onSurface,
                                 )
@@ -680,6 +670,10 @@ private fun WorkspaceActivitiesTab(
                             ).joinToString(" • ")
                             Text(text = meta, style = AppTheme.typography.body, color = AppTheme.colors.onSurfaceVariant)
                             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                TextButton(
+                                    text = stringResource(Res.string.fert_view_details),
+                                    onClick = { onPreviewFertilizer(session) },
+                                )
                                 TextButton(text = stringResource(Res.string.wizard_edit), onClick = { onEditFertilizer(session) })
                                 TextButton(
                                     text = stringResource(Res.string.action_delete),

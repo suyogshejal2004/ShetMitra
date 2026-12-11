@@ -464,8 +464,9 @@ class SqliteFarmStore(
             conn.prepare(
                 """
                 INSERT INTO fertilizer_products(
-                    id, session_id, product_name, fertilizer_type, brand, quantity, quantity_unit, product_cost
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                    id, session_id, product_name, fertilizer_type, brand, quantity, quantity_unit,
+                    bag_weight_kg, custom_unit_label, product_cost, photo_uri
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent()
             ).use { stmt ->
                 stmt.bindText(1, prod.id)
@@ -475,7 +476,10 @@ class SqliteFarmStore(
                 stmt.bindText(5, prod.brand)
                 stmt.bindDouble(6, prod.quantity)
                 stmt.bindText(7, prod.quantityUnit.name)
-                stmt.bindNullableDouble(8, prod.productCost)
+                stmt.bindNullableDouble(8, prod.bagWeightKg)
+                stmt.bindText(9, prod.customUnitLabel)
+                stmt.bindNullableDouble(10, prod.productCost)
+                stmt.bindNullableText(11, prod.photoUri)
                 stmt.step()
             }
         }
@@ -914,7 +918,7 @@ class SqliteFarmStore(
     private fun queryFertilizerProducts(conn: SQLiteConnection, sessionId: String): List<FertilizerProductEntry> {
         val list = mutableListOf<FertilizerProductEntry>()
         conn.prepare(
-            "SELECT id, session_id, product_name, fertilizer_type, brand, quantity, quantity_unit, product_cost FROM fertilizer_products WHERE session_id = ?"
+            "SELECT id, session_id, product_name, fertilizer_type, brand, quantity, quantity_unit, bag_weight_kg, custom_unit_label, product_cost, photo_uri FROM fertilizer_products WHERE session_id = ?"
         ).use { stmt ->
             stmt.bindText(1, sessionId)
             while (stmt.step()) {
@@ -926,7 +930,10 @@ class SqliteFarmStore(
                     brand = stmt.getText(4),
                     quantity = stmt.getDouble(5),
                     quantityUnit = FertilizerQuantityUnit.valueOf(stmt.getText(6)),
-                    productCost = if (stmt.isNull(7)) null else stmt.getDouble(7),
+                    bagWeightKg = if (stmt.isNull(7)) null else stmt.getDouble(7),
+                    customUnitLabel = stmt.getText(8),
+                    productCost = if (stmt.isNull(9)) null else stmt.getDouble(9),
+                    photoUri = if (stmt.isNull(10)) null else stmt.getText(10),
                 )
             }
         }

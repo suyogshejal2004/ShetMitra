@@ -87,10 +87,13 @@ enum class ApplicationMethod {
 }
 
 enum class FertilizerQuantityUnit {
+    BAG,
     KG,
+    QUINTAL,
     GRAM,
     LITER,
     ML,
+    OTHER,
 }
 
 data class FertilizerProductEntry(
@@ -101,7 +104,10 @@ data class FertilizerProductEntry(
     val brand: String = "",
     val quantity: Double,
     val quantityUnit: FertilizerQuantityUnit,
+    val bagWeightKg: Double? = null,
+    val customUnitLabel: String = "",
     val productCost: Double? = null,
+    val photoUri: String? = null,
 )
 
 data class FertilizerSession(
@@ -122,7 +128,14 @@ data class FertilizerSession(
     val products: List<FertilizerProductEntry> = emptyList(),
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
-)
+) {
+    val photoUris: List<String>
+        get() = photoUri
+            ?.split("\n")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+}
 
 enum class SprayCategory {
     INSECTICIDE,
@@ -183,7 +196,14 @@ data class SpraySession(
     val products: List<SprayProductEntry> = emptyList(),
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
-)
+) {
+    val photoUris: List<String>
+        get() = photoUri
+            ?.split("\n")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+}
 
 enum class ObservationCategory {
     NEW_LEAVES,
@@ -221,4 +241,11 @@ data class CropObservation(
     val photoUri: String? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
-)
+) {
+    val photoUris: List<String>
+        get() = photoUri
+            ?.split("\n")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+}

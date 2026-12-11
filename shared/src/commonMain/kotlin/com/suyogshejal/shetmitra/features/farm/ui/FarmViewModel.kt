@@ -58,6 +58,7 @@ data class FarmUiState(
     val customVarietiesByCrop: Map<String, List<String>> = emptyMap(),
     val wizardSavedEstablishmentId: String? = null,
     val farmSetupSkipped: Boolean = false,
+    val editingFertilizerSession: FertilizerSession? = null,
 ) {
     val selectedFarm: Farm? get() = farms.firstOrNull { it.id == selectedFarmId }
     val selectedEstablishment: CropEstablishment? get() = establishments.firstOrNull { it.id == selectedEstablishmentId }
@@ -190,6 +191,7 @@ sealed interface FarmUiEvent {
         val photoUri: String? = null,
     ) : FarmUiEvent
     data class DeleteObservation(val observationId: String) : FarmUiEvent
+    data class SetEditingFertilizerSession(val session: FertilizerSession?) : FarmUiEvent
 }
 
 sealed interface FarmUiEffect {
@@ -249,6 +251,7 @@ class FarmViewModel(
             is FarmUiEvent.DeleteSpraySession -> deleteSpraySession(event.sessionId)
             is FarmUiEvent.SaveObservation -> saveObservation(event)
             is FarmUiEvent.DeleteObservation -> deleteObservation(event.observationId)
+            is FarmUiEvent.SetEditingFertilizerSession -> updateState { copy(editingFertilizerSession = event.session) }
         }
     }
 
@@ -706,10 +709,11 @@ class FarmViewModel(
         val now = currentEpochMillis()
         val sessionId = event.existingId ?: "fert_${now}_${state.value.fertilizerSessions.size + 1}"
         val normalizedProducts = event.products.mapIndexed { idx, p ->
-            p.copy(id = p.id.ifBlank { "fp_${sessionId}_$idx" }, sessionId = sessionId)
+            p.copy(id = "fp_${sessionId}_$idx", sessionId = sessionId)
         }
         val prodTotal = event.productCostTotal ?: normalizedProducts.mapNotNull { it.productCost }.takeIf { it.isNotEmpty() }?.sum()
         val total = listOfNotNull(prodTotal, event.labourCost, event.otherCost).takeIf { it.isNotEmpty() }?.sum()
+        val existing = event.existingId?.let { id -> state.value.fertilizerSessions.firstOrNull { it.id == id } }
         val session = FertilizerSession(
             id = sessionId,
             establishmentId = est.id,
@@ -726,7 +730,7 @@ class FarmViewModel(
             totalExpense = total,
             photoUri = event.photoUri,
             products = normalizedProducts,
-            createdAtEpochMs = now,
+            createdAtEpochMs = existing?.createdAtEpochMs ?: now,
             updatedAtEpochMs = now,
         )
         launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
@@ -756,7 +760,7 @@ class FarmViewModel(
         val now = currentEpochMillis()
         val sessionId = event.existingId ?: "spray_${now}_${state.value.spraySessions.size + 1}"
         val normalizedProducts = event.products.mapIndexed { idx, p ->
-            p.copy(id = p.id.ifBlank { "sp_${sessionId}_$idx" }, sessionId = sessionId)
+            p.copy(id = "sp_${sessionId}_$idx", sessionId = sessionId)
         }
         val prodTotal = event.productCostTotal ?: normalizedProducts.mapNotNull { it.productCost }.takeIf { it.isNotEmpty() }?.sum()
         val total = listOfNotNull(prodTotal, event.labourCost, event.otherCost).takeIf { it.isNotEmpty() }?.sum()

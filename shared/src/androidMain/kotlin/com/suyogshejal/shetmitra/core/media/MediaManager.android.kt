@@ -1,11 +1,15 @@
 package com.suyogshejal.shetmitra.core.media
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import androidx.core.app.ActivityCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,35 +62,55 @@ actual fun rememberMediaLauncher(onResult: (MediaPickResult) -> Unit): MediaLaun
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            val tmpFile = createTempCameraFile(context)
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                tmpFile,
-            )
-            pendingCameraFile = tmpFile
-            takePictureLauncher.launch(uri)
+            runCatching {
+                val tmpFile = createTempCameraFile(context)
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    tmpFile,
+                )
+                pendingCameraFile = tmpFile
+                takePictureLauncher.launch(uri)
+            }.onFailure {
+                pendingCameraFile?.delete()
+                pendingCameraFile = null
+                onResult(MediaPickResult.Error("camera_unavailable"))
+            }
         } else {
-            onResult(MediaPickResult.PermissionDenied(permanentlyDenied = false))
+            val activity = context.findActivity()
+            val permanentlyDenied = activity != null &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+            onResult(MediaPickResult.PermissionDenied(permanentlyDenied = permanentlyDenied))
         }
     }
 
-    val multiGalleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
-    ) { uris ->
+    val handleMultiResult: (List<Uri>) -> Unit = { uris ->
         if (uris.isEmpty()) {
             onResult(MediaPickResult.Cancelled)
-            return@rememberLauncherForActivityResult
-        }
-        scope.launch {
-            val saved = uris.mapNotNull { uri -> persistUriCompressed(context, uri) }
-            if (saved.isNotEmpty()) {
-                onResult(MediaPickResult.Success(saved))
-            } else {
-                onResult(MediaPickResult.Error("failed_to_import_media"))
+        } else {
+            scope.launch {
+                val saved = uris.mapNotNull { uri -> persistUriCompressed(context, uri) }
+                if (saved.isNotEmpty()) {
+                    onResult(MediaPickResult.Success(saved))
+                } else {
+                    onResult(MediaPickResult.Error("failed_to_import_media"))
+                }
             }
         }
     }
+
+    val multi2GalleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 2),
+        onResult = handleMultiResult,
+    )
+    val multi3GalleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 3),
+        onResult = handleMultiResult,
+    )
+    val multi5GalleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
+        onResult = handleMultiResult,
+    )
 
     val singleGalleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -113,25 +137,40 @@ actual fun rememberMediaLauncher(onResult: (MediaPickResult) -> Unit): MediaLaun
                     Manifest.permission.CAMERA,
                 ) == PackageManager.PERMISSION_GRANTED
                 if (hasCamera) {
-                    val tmpFile = createTempCameraFile(context)
-                    val uri = FileProvider.getUriForFile(
-                        context,
-                        "${context.packageName}.fileprovider",
-                        tmpFile,
-                    )
-                    pendingCameraFile = tmpFile
-                    takePictureLauncher.launch(uri)
+                    runCatching {
+                        val tmpFile = createTempCameraFile(context)
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            tmpFile,
+                        )
+                        pendingCameraFile = tmpFile
+                        takePictureLauncher.launch(uri)
+                    }.onFailure {
+                        pendingCameraFile?.delete()
+                        pendingCameraFile = null
+                        onResult(MediaPickResult.Error("camera_unavailable"))
+                    }
                 } else {
-                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    runCatching {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }.onFailure {
+                        onResult(MediaPickResult.Error("camera_permission_unavailable"))
+                    }
                 }
             }
 
-            override fun launchGallery(allowMultiple: Boolean) {
+            override fun launchGallery(allowMultiple: Boolean, maxItems: Int) {
                 val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                if (allowMultiple) {
-                    multiGalleryLauncher.launch(request)
-                } else {
-                    singleGalleryLauncher.launch(request)
+                runCatching {
+                    when {
+                        !allowMultiple || maxItems <= 1 -> singleGalleryLauncher.launch(request)
+                        maxItems == 2 -> multi2GalleryLauncher.launch(request)
+                        maxItems == 3 -> multi3GalleryLauncher.launch(request)
+                        else -> multi5GalleryLauncher.launch(request)
+                    }
+                }.onFailure {
+                    onResult(MediaPickResult.Error("gallery_unavailable"))
                 }
             }
         }
@@ -154,6 +193,12 @@ actual suspend fun loadImageBitmap(localPath: String): ImageBitmap? = withContex
     }.getOrNull()
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 private fun createTempCameraFile(context: Context): File {
     val dir = File(context.cacheDir, "camera_tmp").apply { mkdirs() }
     return File(dir, "cam_${System.currentTimeMillis()}_${Random.nextInt(1000, 9999)}.jpg")
@@ -162,8 +207,17 @@ private fun createTempCameraFile(context: Context): File {
 private suspend fun persistUriCompressed(context: Context, uri: Uri): PersistedMedia? =
     withContext(Dispatchers.IO) {
         runCatching {
-            val input = context.contentResolver.openInputStream(uri) ?: return@withContext null
-            val decoded = input.use { BitmapFactory.decodeStream(it) } ?: return@withContext null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_COMPRESSED_DIM)
+            }
+            val decoded = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, opts)
+            } ?: return@withContext null
             saveScaledBitmap(context, decoded)
         }.getOrNull()
     }
@@ -171,17 +225,41 @@ private suspend fun persistUriCompressed(context: Context, uri: Uri): PersistedM
 private suspend fun persistFileCompressed(context: Context, file: File): PersistedMedia? =
     withContext(Dispatchers.IO) {
         runCatching {
-            val decoded = BitmapFactory.decodeFile(file.absolutePath) ?: return@withContext null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_COMPRESSED_DIM)
+            }
+            val decoded = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return@withContext null
             saveScaledBitmap(context, decoded)
         }.getOrNull()
     }
 
+private const val MAX_COMPRESSED_DIM = 1280
+private const val TARGET_MAX_BYTES = 160 * 1024L
+
+private fun webpCompressFormat(): Bitmap.CompressFormat =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Bitmap.CompressFormat.WEBP_LOSSY
+    } else {
+        @Suppress("DEPRECATION")
+        Bitmap.CompressFormat.WEBP
+    }
+
+private fun calculateInSampleSize(width: Int, height: Int, maxDim: Int): Int {
+    var sampleSize = 1
+    val largest = maxOf(width, height)
+    while (largest / (sampleSize * 2) >= maxDim) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
 private fun saveScaledBitmap(context: Context, bitmap: Bitmap): PersistedMedia {
-    val maxDim = 1600
     val w = bitmap.width
     val h = bitmap.height
-    val scaled = if (maxOf(w, h) > maxDim) {
-        val scale = maxDim.toFloat() / maxOf(w, h).toFloat()
+    val scaled = if (maxOf(w, h) > MAX_COMPRESSED_DIM) {
+        val scale = MAX_COMPRESSED_DIM.toFloat() / maxOf(w, h).toFloat()
         Bitmap.createScaledBitmap(
             bitmap,
             (w * scale).toInt().coerceAtLeast(1),
@@ -192,9 +270,15 @@ private fun saveScaledBitmap(context: Context, bitmap: Bitmap): PersistedMedia {
         bitmap
     }
     val dir = File(context.filesDir, "crop_media").apply { mkdirs() }
-    val outFile = File(dir, "crop_${System.currentTimeMillis()}_${Random.nextInt(1000, 9999)}.jpg")
+    val outFile = File(dir, "crop_${System.currentTimeMillis()}_${Random.nextInt(1000, 9999)}.webp")
+    val format = webpCompressFormat()
     FileOutputStream(outFile).use { fos ->
-        scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
+        scaled.compress(format, 76, fos)
+    }
+    if (outFile.length() > TARGET_MAX_BYTES) {
+        FileOutputStream(outFile).use { fos ->
+            scaled.compress(format, 60, fos)
+        }
     }
     if (scaled !== bitmap) scaled.recycle()
     bitmap.recycle()
