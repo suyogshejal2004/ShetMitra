@@ -1,0 +1,762 @@
+package com.suyogshejal.shetmitra.features.farm.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.suyogshejal.shetmitra.core.design.components.buttons.DestructiveButton
+import com.suyogshejal.shetmitra.core.design.components.buttons.OutlinedButton
+import com.suyogshejal.shetmitra.core.design.components.buttons.PrimaryButton
+import com.suyogshejal.shetmitra.core.design.components.buttons.TextButton
+import com.suyogshejal.shetmitra.core.design.components.cards.OutlinedCard
+import com.suyogshejal.shetmitra.core.design.components.common.StatusBadge
+import com.suyogshejal.shetmitra.core.design.components.common.StatusTone
+import com.suyogshejal.shetmitra.core.design.components.dialogs.DestructiveConfirmationDialog
+import com.suyogshejal.shetmitra.core.design.components.feedback.EmptyState
+import com.suyogshejal.shetmitra.core.design.components.feedback.WarningMessage
+import com.suyogshejal.shetmitra.core.design.components.icons.AppGlyph
+import com.suyogshejal.shetmitra.core.design.components.icons.AppGlyphKind
+import com.suyogshejal.shetmitra.core.design.components.inputs.AppDatePickerField
+import com.suyogshejal.shetmitra.core.design.components.inputs.AppDropdown
+import com.suyogshejal.shetmitra.core.design.components.inputs.AppTextArea
+import com.suyogshejal.shetmitra.core.design.components.selection.FilterChip
+import com.suyogshejal.shetmitra.core.design.components.sheets.AppModalBottomSheet
+import com.suyogshejal.shetmitra.core.design.layout.AdaptiveGrid
+import com.suyogshejal.shetmitra.core.design.layout.TwoPaneLayout
+import com.suyogshejal.shetmitra.core.design.theme.AppTheme
+import com.suyogshejal.shetmitra.core.media.MediaPickResult
+import com.suyogshejal.shetmitra.core.media.loadImageBitmap
+import com.suyogshejal.shetmitra.core.media.rememberMediaLauncher
+import com.suyogshejal.shetmitra.features.farm.domain.CropEstablishment
+import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
+import com.suyogshejal.shetmitra.features.farm.domain.CropStage
+import com.suyogshejal.shetmitra.features.farm.domain.CropStagePolicy
+import com.suyogshejal.shetmitra.features.farm.domain.CropType
+import com.suyogshejal.shetmitra.features.farm.domain.PhotoCategory
+import com.suyogshejal.shetmitra.localization.AppLanguage
+import org.jetbrains.compose.resources.stringResource
+import shetmitra.shared.generated.resources.Res
+import shetmitra.shared.generated.resources.action_delete
+import shetmitra.shared.generated.resources.action_save
+import shetmitra.shared.generated.resources.farm_notes_label
+import shetmitra.shared.generated.resources.photo_add_title
+import shetmitra.shared.generated.resources.photo_after_label
+import shetmitra.shared.generated.resources.photo_before_label
+import shetmitra.shared.generated.resources.photo_category_label
+import shetmitra.shared.generated.resources.photo_compare_cta
+import shetmitra.shared.generated.resources.photo_compare_hint
+import shetmitra.shared.generated.resources.photo_compare_title
+import shetmitra.shared.generated.resources.photo_date_label
+import shetmitra.shared.generated.resources.photo_delete_confirm_desc
+import shetmitra.shared.generated.resources.photo_delete_confirm_title
+import shetmitra.shared.generated.resources.photo_edit_meta
+import shetmitra.shared.generated.resources.photo_empty_desc
+import shetmitra.shared.generated.resources.photo_empty_title
+import shetmitra.shared.generated.resources.photo_filter_all
+import shetmitra.shared.generated.resources.photo_gallery_tab
+import shetmitra.shared.generated.resources.photo_missing_file
+import shetmitra.shared.generated.resources.photo_permission_denied
+import shetmitra.shared.generated.resources.photo_pick_gallery
+import shetmitra.shared.generated.resources.photo_stage_label
+import shetmitra.shared.generated.resources.photo_take_camera
+import shetmitra.shared.generated.resources.photo_timeline_tab
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+@Composable
+fun LocalCropPhoto(
+    localFilePath: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    var bitmap by remember(localFilePath) { mutableStateOf<ImageBitmap?>(null) }
+    var loaded by remember(localFilePath) { mutableStateOf(false) }
+
+    LaunchedEffect(localFilePath) {
+        loaded = false
+        bitmap = loadImageBitmap(localFilePath)
+        loaded = true
+    }
+
+    Box(
+        modifier = modifier.background(AppTheme.colors.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Crossfade(targetState = bitmap to loaded, label = "cropPhotoFade") { (bmp, isDone) ->
+            when {
+                bmp != null -> Image(
+                    bitmap = bmp,
+                    contentDescription = contentDescription,
+                    contentScale = contentScale,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                isDone -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.xxs),
+                    modifier = Modifier.padding(AppTheme.spacing.sm),
+                ) {
+                    AppGlyph(kind = AppGlyphKind.WARNING, size = 20.dp)
+                    Text(
+                        text = stringResource(Res.string.photo_missing_file),
+                        style = AppTheme.typography.caption,
+                        color = AppTheme.colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProgressTabContent(
+    establishment: CropEstablishment,
+    photos: List<CropProgressPhoto>,
+    language: AppLanguage,
+    onEvent: (FarmUiEvent) -> Unit,
+    onRequestAddPhoto: () -> Unit,
+) {
+    val spacing = AppTheme.spacing
+    val colors = AppTheme.colors
+    var isGalleryMode by remember { mutableStateOf(false) }
+    var selectedStageFilter by remember { mutableStateOf<CropStage?>(null) }
+    var compareMode by remember { mutableStateOf(false) }
+    var compareSelection by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showCompareDialog by remember { mutableStateOf(false) }
+    var viewingPhoto by remember { mutableStateOf<CropProgressPhoto?>(null) }
+
+    val availableStages = CropStagePolicy.stagesFor(establishment.cropType)
+    val filteredPhotos = photos.filter { selectedStageFilter == null || it.cropStage == selectedStageFilter }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+    ) {
+        FilterChip(
+            label = stringResource(Res.string.photo_timeline_tab),
+            selected = !isGalleryMode,
+            onClick = { isGalleryMode = false },
+        )
+        FilterChip(
+            label = stringResource(Res.string.photo_gallery_tab),
+            selected = isGalleryMode,
+            onClick = { isGalleryMode = true },
+        )
+        if (photos.size >= 2) {
+            FilterChip(
+                label = stringResource(Res.string.photo_compare_cta),
+                selected = compareMode,
+                onClick = {
+                    compareMode = !compareMode
+                    compareSelection = emptyList()
+                },
+            )
+        }
+    }
+
+    AnimatedVisibility(visible = compareMode) {
+        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.photo_compare_hint),
+                    style = AppTheme.typography.body,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                PrimaryButton(
+                    text = stringResource(Res.string.photo_compare_cta),
+                    onClick = { showCompareDialog = true },
+                    enabled = compareSelection.size == 2,
+                )
+            }
+        }
+    }
+
+    if (photos.isNotEmpty()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+        ) {
+            FilterChip(
+                label = stringResource(Res.string.photo_filter_all),
+                selected = selectedStageFilter == null,
+                onClick = { selectedStageFilter = null },
+            )
+            availableStages.forEach { stage ->
+                FilterChip(
+                    label = stage.localizedLabel(),
+                    selected = selectedStageFilter == stage,
+                    onClick = { selectedStageFilter = stage },
+                )
+            }
+        }
+    }
+
+    if (filteredPhotos.isEmpty()) {
+        EmptyState(
+            title = stringResource(Res.string.photo_empty_title),
+            description = stringResource(Res.string.photo_empty_desc),
+            primaryActionLabel = stringResource(Res.string.photo_add_title),
+            onPrimaryAction = onRequestAddPhoto,
+        )
+    } else if (isGalleryMode) {
+        AdaptiveGrid(
+            items = filteredPhotos,
+            compactColumns = 2,
+            mediumColumns = 3,
+            expandedColumns = 4,
+        ) { photo ->
+            val isPicked = photo.id in compareSelection
+            Surface(
+                shape = AppTheme.shapes.card,
+                border = BorderStroke(
+                    width = if (isPicked) 2.dp else 1.dp,
+                    color = if (isPicked) colors.primary else colors.outlineVariant,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(AppTheme.shapes.card)
+                    .clickable {
+                        if (compareMode) {
+                            compareSelection = when {
+                                isPicked -> compareSelection - photo.id
+                                compareSelection.size < 2 -> compareSelection + photo.id
+                                else -> listOf(compareSelection.last(), photo.id)
+                            }
+                        } else {
+                            viewingPhoto = photo
+                        }
+                    },
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LocalCropPhoto(
+                        localFilePath = photo.localFilePath,
+                        contentDescription = photo.cropStage.localizedLabel(),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (isPicked) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(spacing.xs)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(colors.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
+                                AppGlyph(kind = AppGlyphKind.CHECK, size = 14.dp)
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .background(colors.inverseSurface.copy(alpha = 0.7f))
+                            .padding(horizontal = spacing.xs, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = formatEpochMillisDate(photo.photoDateEpochMs, language),
+                            style = AppTheme.typography.caption,
+                            color = colors.inverseOnSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+            modifier = Modifier.animateContentSize(),
+        ) {
+            filteredPhotos.forEach { photo ->
+                val isPicked = photo.id in compareSelection
+                Surface(
+                    shape = AppTheme.shapes.card,
+                    color = colors.surface,
+                    border = BorderStroke(
+                        width = if (isPicked) 2.dp else 1.dp,
+                        color = if (isPicked) colors.primary else colors.outlineVariant,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(AppTheme.shapes.card)
+                        .clickable {
+                            if (compareMode) {
+                                compareSelection = when {
+                                    isPicked -> compareSelection - photo.id
+                                    compareSelection.size < 2 -> compareSelection + photo.id
+                                    else -> listOf(compareSelection.last(), photo.id)
+                                }
+                            } else {
+                                viewingPhoto = photo
+                            }
+                        },
+                ) {
+                    Column {
+                        LocalCropPhoto(
+                            localFilePath = photo.localFilePath,
+                            contentDescription = photo.cropStage.localizedLabel(),
+                            modifier = Modifier.fillMaxWidth().height(180.dp),
+                        )
+                        Column(
+                            modifier = Modifier.padding(spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                StatusBadge(text = photo.cropStage.localizedLabel(), tone = StatusTone.SUCCESS)
+                                Text(
+                                    text = formatEpochMillisDate(photo.photoDateEpochMs, language),
+                                    style = AppTheme.typography.caption,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = photo.category.localizedLabel(),
+                                style = AppTheme.typography.label,
+                                color = colors.onSurface,
+                            )
+                            if (photo.notes.isNotBlank()) {
+                                Text(
+                                    text = photo.notes,
+                                    style = AppTheme.typography.body,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCompareDialog && compareSelection.size == 2) {
+        val pair = photos.filter { it.id in compareSelection }.sortedBy { it.photoDateEpochMs }
+        if (pair.size == 2) {
+            ComparePhotosDialog(
+                before = pair[0],
+                after = pair[1],
+                language = language,
+                onDismiss = { showCompareDialog = false },
+            )
+        }
+    }
+
+    viewingPhoto?.let { selected ->
+        PhotoViewerDialog(
+            photo = selected,
+            cropType = establishment.cropType,
+            language = language,
+            onDismiss = { viewingPhoto = null },
+            onSaveMetadata = { updatedStage, updatedCat, updatedDate, updatedNotes ->
+                onEvent(
+                    FarmUiEvent.SaveProgressPhoto(
+                        existingId = selected.id,
+                        localFilePath = selected.localFilePath,
+                        photoDateEpochMs = updatedDate,
+                        cropStage = updatedStage,
+                        category = updatedCat,
+                        notes = updatedNotes,
+                        observationId = selected.observationId,
+                    ),
+                )
+                viewingPhoto = null
+            },
+            onDelete = {
+                onEvent(FarmUiEvent.DeleteProgressPhoto(selected.id))
+                viewingPhoto = null
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalTime::class)
+@Composable
+fun AddProgressPhotoSheet(
+    cropType: CropType,
+    language: AppLanguage,
+    isSubmitting: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (localPaths: List<String>, dateMillis: Long, stage: CropStage, category: PhotoCategory, notes: String) -> Unit,
+) {
+    val spacing = AppTheme.spacing
+    val stages = CropStagePolicy.stagesFor(cropType)
+    var selectedPaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var permissionDenied by remember { mutableStateOf(false) }
+    var mediaError by remember { mutableStateOf<String?>(null) }
+    var stage by remember { mutableStateOf(stages.first()) }
+    var category by remember { mutableStateOf(PhotoCategory.GENERAL_GROWTH) }
+    var dateMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    var notes by remember { mutableStateOf("") }
+
+    val launcher = rememberMediaLauncher { result ->
+        when (result) {
+            is MediaPickResult.Success -> {
+                selectedPaths = result.media.map { it.localPath }
+                permissionDenied = false
+                mediaError = null
+            }
+            MediaPickResult.Cancelled -> Unit
+            is MediaPickResult.PermissionDenied -> permissionDenied = true
+            is MediaPickResult.Error -> mediaError = result.reason
+        }
+    }
+
+    val stageLabels = stages.associateWith { it.localizedLabel() }
+    val catLabels = PhotoCategory.entries.associateWith { it.localizedLabel() }
+
+    AppModalBottomSheet(
+        onDismiss = onDismiss,
+        title = stringResource(Res.string.photo_add_title),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                OutlinedButton(
+                    text = stringResource(Res.string.photo_take_camera),
+                    onClick = { launcher.launchCamera() },
+                    modifier = Modifier.weight(1f),
+                )
+                PrimaryButton(
+                    text = stringResource(Res.string.photo_pick_gallery),
+                    onClick = { launcher.launchGallery(allowMultiple = true) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            AnimatedVisibility(visible = permissionDenied) {
+                WarningMessage(message = stringResource(Res.string.photo_permission_denied))
+            }
+            mediaError?.let {
+                WarningMessage(message = it)
+            }
+
+            if (selectedPaths.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
+                    selectedPaths.forEach { path ->
+                        LocalCropPhoto(
+                            localFilePath = path,
+                            contentDescription = null,
+                            modifier = Modifier.size(96.dp).clip(AppTheme.shapes.card),
+                        )
+                    }
+                }
+            }
+
+            AppDatePickerField(
+                label = stringResource(Res.string.photo_date_label),
+                formattedDate = formatEpochMillisDate(dateMillis, language),
+                initialSelectedMillis = dateMillis,
+                onDateSelected = { dateMillis = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AppDropdown(
+                label = stringResource(Res.string.photo_stage_label),
+                options = stages,
+                selectedOption = stage,
+                optionLabel = { stageLabels[it].orEmpty() },
+                onSelect = { stage = it },
+            )
+            AppDropdown(
+                label = stringResource(Res.string.photo_category_label),
+                options = PhotoCategory.entries,
+                selectedOption = category,
+                optionLabel = { catLabels[it].orEmpty() },
+                onSelect = { category = it },
+            )
+            AppTextArea(
+                value = notes,
+                onValueChange = { notes = it },
+                label = stringResource(Res.string.farm_notes_label),
+            )
+
+            PrimaryButton(
+                text = stringResource(Res.string.action_save),
+                onClick = { onSave(selectedPaths, dateMillis, stage, category, notes) },
+                enabled = !isSubmitting && selectedPaths.isNotEmpty(),
+                loading = isSubmitting,
+                fullWidth = true,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComparePhotosDialog(
+    before: CropProgressPhoto,
+    after: CropProgressPhoto,
+    language: AppLanguage,
+    onDismiss: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize().background(colors.background),
+            color = colors.background,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.photo_compare_title),
+                        style = AppTheme.typography.headline,
+                        color = colors.onBackground,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        AppGlyph(kind = AppGlyphKind.CLOSE)
+                    }
+                }
+                TwoPaneLayout(
+                    firstPane = {
+                        ComparePhotoCard(
+                            badge = stringResource(Res.string.photo_before_label),
+                            photo = before,
+                            language = language,
+                        )
+                    },
+                    secondPane = {
+                        ComparePhotoCard(
+                            badge = stringResource(Res.string.photo_after_label),
+                            photo = after,
+                            language = language,
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComparePhotoCard(
+    badge: String,
+    photo: CropProgressPhoto,
+    language: AppLanguage,
+) {
+    val spacing = AppTheme.spacing
+    val colors = AppTheme.colors
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusBadge(text = badge, tone = StatusTone.INFO)
+                Text(
+                    text = formatEpochMillisDate(photo.photoDateEpochMs, language),
+                    style = AppTheme.typography.label,
+                    color = colors.primary,
+                )
+            }
+            LocalCropPhoto(
+                localFilePath = photo.localFilePath,
+                contentDescription = badge,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().height(240.dp),
+            )
+            Text(text = photo.cropStage.localizedLabel(), style = AppTheme.typography.title, color = colors.onSurface)
+            if (photo.notes.isNotBlank()) {
+                Text(text = photo.notes, style = AppTheme.typography.body, color = colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhotoViewerDialog(
+    photo: CropProgressPhoto,
+    cropType: CropType,
+    language: AppLanguage,
+    onDismiss: () -> Unit,
+    onSaveMetadata: (CropStage, PhotoCategory, Long, String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val stages = CropStagePolicy.stagesFor(cropType)
+    var editing by remember { mutableStateOf(false) }
+    var stage by remember(photo) { mutableStateOf(photo.cropStage) }
+    var category by remember(photo) { mutableStateOf(photo.category) }
+    var dateMillis by remember(photo) { mutableLongStateOf(photo.photoDateEpochMs) }
+    var notes by remember(photo) { mutableStateOf(photo.notes) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    val stageLabels = stages.associateWith { it.localizedLabel() }
+    val catLabels = PhotoCategory.entries.associateWith { it.localizedLabel() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = formatEpochMillisDate(photo.photoDateEpochMs, language),
+                        style = AppTheme.typography.title,
+                        color = colors.onBackground,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        AppGlyph(kind = AppGlyphKind.CLOSE)
+                    }
+                }
+
+                LocalCropPhoto(
+                    localFilePath = photo.localFilePath,
+                    contentDescription = photo.cropStage.localizedLabel(),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().height(320.dp).clip(AppTheme.shapes.card),
+                )
+
+                if (!editing) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        StatusBadge(text = photo.cropStage.localizedLabel(), tone = StatusTone.SUCCESS)
+                        StatusBadge(text = photo.category.localizedLabel(), tone = StatusTone.INFO)
+                    }
+                    if (photo.notes.isNotBlank()) {
+                        Text(text = photo.notes, style = AppTheme.typography.body, color = colors.onSurface)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        OutlinedButton(
+                            text = stringResource(Res.string.photo_edit_meta),
+                            onClick = { editing = true },
+                            modifier = Modifier.weight(1f),
+                        )
+                        DestructiveButton(
+                            text = stringResource(Res.string.action_delete),
+                            onClick = { showDeleteConfirm = true },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                } else {
+                    AppDatePickerField(
+                        label = stringResource(Res.string.photo_date_label),
+                        formattedDate = formatEpochMillisDate(dateMillis, language),
+                        initialSelectedMillis = dateMillis,
+                        onDateSelected = { dateMillis = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    AppDropdown(
+                        label = stringResource(Res.string.photo_stage_label),
+                        options = stages,
+                        selectedOption = stage,
+                        optionLabel = { stageLabels[it].orEmpty() },
+                        onSelect = { stage = it },
+                    )
+                    AppDropdown(
+                        label = stringResource(Res.string.photo_category_label),
+                        options = PhotoCategory.entries,
+                        selectedOption = category,
+                        optionLabel = { catLabels[it].orEmpty() },
+                        onSelect = { category = it },
+                    )
+                    AppTextArea(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = stringResource(Res.string.farm_notes_label),
+                    )
+                    PrimaryButton(
+                        text = stringResource(Res.string.action_save),
+                        onClick = { onSaveMetadata(stage, category, dateMillis, notes) },
+                        fullWidth = true,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        DestructiveConfirmationDialog(
+            title = stringResource(Res.string.photo_delete_confirm_title),
+            description = stringResource(Res.string.photo_delete_confirm_desc),
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete()
+            },
+            onDismiss = { showDeleteConfirm = false },
+        )
+    }
+}

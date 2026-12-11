@@ -81,7 +81,7 @@ class CoreArchitectureTest {
     fun databaseAndRepositoryPersistAndObserveMetadataWithSyncQueue() = runBlocking {
         val db = createPlatformDatabase(TestDispatchers())
         assertEquals("shetkarimitra.db", db.config.name)
-        assertEquals(3, db.config.version)
+        assertEquals(4, db.config.version)
 
         val repo = AppMetadataRepository(db)
         repo.saveValue("schema_check", "ok", queueForSync = true, timestampEpochMs = 123L)

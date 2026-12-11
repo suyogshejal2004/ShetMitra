@@ -3,8 +3,12 @@ package com.suyogshejal.shetmitra.core.database
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import com.suyogshejal.shetmitra.core.common.AppResult
+import com.suyogshejal.shetmitra.features.farm.domain.ApplicationMethod
 import com.suyogshejal.shetmitra.features.farm.domain.AreaUnit
 import com.suyogshejal.shetmitra.features.farm.domain.CropEstablishment
+import com.suyogshejal.shetmitra.features.farm.domain.CropObservation
+import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
+import com.suyogshejal.shetmitra.features.farm.domain.CropStage
 import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
@@ -12,9 +16,22 @@ import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
 import com.suyogshejal.shetmitra.features.farm.domain.Farm
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerProductEntry
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerType
 import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
 import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
+import com.suyogshejal.shetmitra.features.farm.domain.ObservationCategory
+import com.suyogshejal.shetmitra.features.farm.domain.ObservationSeverity
+import com.suyogshejal.shetmitra.features.farm.domain.ObservationStatus
+import com.suyogshejal.shetmitra.features.farm.domain.PhotoCategory
 import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
+import com.suyogshejal.shetmitra.features.farm.domain.SprayCategory
+import com.suyogshejal.shetmitra.features.farm.domain.SprayProductEntry
+import com.suyogshejal.shetmitra.features.farm.domain.SprayProductUnit
+import com.suyogshejal.shetmitra.features.farm.domain.SprayPurpose
+import com.suyogshejal.shetmitra.features.farm.domain.SpraySession
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +46,10 @@ class SqliteFarmStore(
     private val estTick = MutableStateFlow(0L)
     private val cyclesTick = MutableStateFlow(0L)
     private val recordsTick = MutableStateFlow(0L)
+    private val photosTick = MutableStateFlow(0L)
+    private val fertTick = MutableStateFlow(0L)
+    private val sprayTick = MutableStateFlow(0L)
+    private val obsTick = MutableStateFlow(0L)
 
     override fun observeFarms(includeArchived: Boolean): Flow<List<Farm>> =
         farmsTick.mapLatest {
@@ -257,7 +278,7 @@ class SqliteFarmStore(
                 """
                 SELECT id, establishment_id, cycle_id, plot_id, record_type, title, notes, occurred_at_epoch_ms,
                        amount, quantity, unit, harvest_kg, unit_price, labour_count, wage_amount,
-                       worker_ref_id, product_ref_id, equipment_ref_id, payment_ref_id, photo_uri,
+                       worker_ref_id, product_ref_id, equipment_ref_id, payment_ref_id, source_session_id, photo_uri,
                        created_at_epoch_ms, updated_at_epoch_ms
                 FROM farm_records
                 WHERE cycle_id IN ($placeholders)
@@ -274,14 +295,39 @@ class SqliteFarmStore(
         }
 
     override suspend fun insertRecord(record: FarmRecord): AppResult<Unit> = engine.runDb { conn ->
+        insertOrReplaceRecord(conn, record)
+        recordsTick.value++
+    }
+
+    override suspend fun upsertRecordBySourceSession(record: FarmRecord): AppResult<Unit> = engine.runDb { conn ->
+        val sid = record.sourceSessionId
+        if (sid != null) {
+            conn.prepare("DELETE FROM farm_records WHERE source_session_id = ?").use { stmt ->
+                stmt.bindText(1, sid)
+                stmt.step()
+            }
+        }
+        insertOrReplaceRecord(conn, record)
+        recordsTick.value++
+    }
+
+    override suspend fun deleteRecordsBySourceSession(sourceSessionId: String): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare("DELETE FROM farm_records WHERE source_session_id = ?").use { stmt ->
+            stmt.bindText(1, sourceSessionId)
+            stmt.step()
+        }
+        recordsTick.value++
+    }
+
+    private fun insertOrReplaceRecord(conn: SQLiteConnection, record: FarmRecord) {
         conn.prepare(
             """
-            INSERT INTO farm_records(
+            INSERT OR REPLACE INTO farm_records(
                 id, establishment_id, cycle_id, plot_id, record_type, title, notes, occurred_at_epoch_ms,
                 amount, quantity, unit, harvest_kg, unit_price, labour_count, wage_amount,
-                worker_ref_id, product_ref_id, equipment_ref_id, payment_ref_id, photo_uri,
+                worker_ref_id, product_ref_id, equipment_ref_id, payment_ref_id, source_session_id, photo_uri,
                 created_at_epoch_ms, updated_at_epoch_ms
-            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent()
         ).use { stmt ->
             stmt.bindText(1, record.id)
@@ -303,12 +349,344 @@ class SqliteFarmStore(
             stmt.bindNullableText(17, record.productRefId)
             stmt.bindNullableText(18, record.equipmentRefId)
             stmt.bindNullableText(19, record.paymentRefId)
-            stmt.bindNullableText(20, record.photoUri)
-            stmt.bindLong(21, record.createdAtEpochMs)
-            stmt.bindLong(22, record.updatedAtEpochMs)
+            stmt.bindNullableText(20, record.sourceSessionId)
+            stmt.bindNullableText(21, record.photoUri)
+            stmt.bindLong(22, record.createdAtEpochMs)
+            stmt.bindLong(23, record.updatedAtEpochMs)
             stmt.step()
         }
-        recordsTick.value++
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeProgressPhotos(cycleId: String): Flow<List<CropProgressPhoto>> =
+        photosTick.mapLatest {
+            engine.withConnection { conn -> queryProgressPhotos(conn, cycleId) }
+        }
+
+    override suspend fun upsertProgressPhoto(photo: CropProgressPhoto): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare(
+            """
+            INSERT INTO crop_progress_photos(
+                id, establishment_id, cycle_id, plot_id, local_file_path, photo_date_epoch_ms,
+                crop_stage, category, notes, latitude, longitude, observation_id,
+                created_at_epoch_ms, updated_at_epoch_ms
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                photo_date_epoch_ms = excluded.photo_date_epoch_ms,
+                crop_stage = excluded.crop_stage,
+                category = excluded.category,
+                notes = excluded.notes,
+                updated_at_epoch_ms = excluded.updated_at_epoch_ms,
+                version = version + 1,
+                sync_state = 'PENDING_UPDATE'
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, photo.id)
+            stmt.bindText(2, photo.establishmentId)
+            stmt.bindText(3, photo.cycleId)
+            stmt.bindText(4, photo.plotId)
+            stmt.bindText(5, photo.localFilePath)
+            stmt.bindLong(6, photo.photoDateEpochMs)
+            stmt.bindText(7, photo.cropStage.name)
+            stmt.bindText(8, photo.category.name)
+            stmt.bindText(9, photo.notes)
+            stmt.bindNullableDouble(10, photo.latitude)
+            stmt.bindNullableDouble(11, photo.longitude)
+            stmt.bindNullableText(12, photo.observationId)
+            stmt.bindLong(13, photo.createdAtEpochMs)
+            stmt.bindLong(14, photo.updatedAtEpochMs)
+            stmt.step()
+        }
+        photosTick.value++
+    }
+
+    override suspend fun deleteProgressPhoto(photoId: String): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare("DELETE FROM crop_progress_photos WHERE id = ?").use { stmt ->
+            stmt.bindText(1, photoId)
+            stmt.step()
+        }
+        photosTick.value++
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeFertilizerSessions(cycleId: String): Flow<List<FertilizerSession>> =
+        fertTick.mapLatest {
+            engine.withConnection { conn -> queryFertilizerSessions(conn, cycleId) }
+        }
+
+    override suspend fun upsertFertilizerSession(session: FertilizerSession): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare(
+            """
+            INSERT INTO fertilizer_sessions(
+                id, establishment_id, cycle_id, plot_id, applied_at_epoch_ms, applied_area, area_unit,
+                application_method, notes, product_cost_total, labour_cost, other_cost, total_expense,
+                photo_uri, created_at_epoch_ms, updated_at_epoch_ms
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                applied_at_epoch_ms = excluded.applied_at_epoch_ms,
+                applied_area = excluded.applied_area,
+                area_unit = excluded.area_unit,
+                application_method = excluded.application_method,
+                notes = excluded.notes,
+                product_cost_total = excluded.product_cost_total,
+                labour_cost = excluded.labour_cost,
+                other_cost = excluded.other_cost,
+                total_expense = excluded.total_expense,
+                photo_uri = excluded.photo_uri,
+                updated_at_epoch_ms = excluded.updated_at_epoch_ms,
+                version = version + 1,
+                sync_state = 'PENDING_UPDATE'
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, session.id)
+            stmt.bindText(2, session.establishmentId)
+            stmt.bindText(3, session.cycleId)
+            stmt.bindText(4, session.plotId)
+            stmt.bindLong(5, session.appliedAtEpochMs)
+            stmt.bindDouble(6, session.appliedArea)
+            stmt.bindText(7, session.areaUnit.name)
+            stmt.bindText(8, session.applicationMethod.name)
+            stmt.bindText(9, session.notes)
+            stmt.bindNullableDouble(10, session.productCostTotal)
+            stmt.bindNullableDouble(11, session.labourCost)
+            stmt.bindNullableDouble(12, session.otherCost)
+            stmt.bindNullableDouble(13, session.totalExpense)
+            stmt.bindNullableText(14, session.photoUri)
+            stmt.bindLong(15, session.createdAtEpochMs)
+            stmt.bindLong(16, session.updatedAtEpochMs)
+            stmt.step()
+        }
+        conn.prepare("DELETE FROM fertilizer_products WHERE session_id = ?").use { stmt ->
+            stmt.bindText(1, session.id)
+            stmt.step()
+        }
+        session.products.forEach { prod ->
+            conn.prepare(
+                """
+                INSERT INTO fertilizer_products(
+                    id, session_id, product_name, fertilizer_type, brand, quantity, quantity_unit, product_cost
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent()
+            ).use { stmt ->
+                stmt.bindText(1, prod.id)
+                stmt.bindText(2, session.id)
+                stmt.bindText(3, prod.productName)
+                stmt.bindText(4, prod.fertilizerType.name)
+                stmt.bindText(5, prod.brand)
+                stmt.bindDouble(6, prod.quantity)
+                stmt.bindText(7, prod.quantityUnit.name)
+                stmt.bindNullableDouble(8, prod.productCost)
+                stmt.step()
+            }
+        }
+        fertTick.value++
+    }
+
+    override suspend fun deleteFertilizerSession(sessionId: String): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare("DELETE FROM fertilizer_products WHERE session_id = ?").use { stmt ->
+            stmt.bindText(1, sessionId)
+            stmt.step()
+        }
+        conn.prepare("DELETE FROM fertilizer_sessions WHERE id = ?").use { stmt ->
+            stmt.bindText(1, sessionId)
+            stmt.step()
+        }
+        fertTick.value++
+    }
+
+    override suspend fun getRecentFertilizerProductNames(limit: Int): List<String> =
+        engine.withConnection { conn ->
+            val list = mutableListOf<String>()
+            conn.prepare(
+                """
+                SELECT DISTINCT fp.product_name
+                FROM fertilizer_products fp
+                JOIN fertilizer_sessions fs ON fs.id = fp.session_id
+                ORDER BY fs.applied_at_epoch_ms DESC
+                LIMIT ?
+                """.trimIndent()
+            ).use { stmt ->
+                stmt.bindInt(1, limit)
+                while (stmt.step()) {
+                    list += stmt.getText(0)
+                }
+            }
+            list
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeSpraySessions(cycleId: String): Flow<List<SpraySession>> =
+        sprayTick.mapLatest {
+            engine.withConnection { conn -> querySpraySessions(conn, cycleId) }
+        }
+
+    override suspend fun upsertSpraySession(session: SpraySession): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare(
+            """
+            INSERT INTO spray_sessions(
+                id, establishment_id, cycle_id, plot_id, applied_at_epoch_ms, purpose, target_name,
+                linked_observation_id, water_volume_liters, applied_area, area_unit, application_method,
+                pre_harvest_interval_days, re_entry_interval_hours, label_reference, safety_notes,
+                product_cost_total, labour_cost, other_cost, total_expense, photo_uri,
+                created_at_epoch_ms, updated_at_epoch_ms
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                applied_at_epoch_ms = excluded.applied_at_epoch_ms,
+                purpose = excluded.purpose,
+                target_name = excluded.target_name,
+                linked_observation_id = excluded.linked_observation_id,
+                water_volume_liters = excluded.water_volume_liters,
+                applied_area = excluded.applied_area,
+                area_unit = excluded.area_unit,
+                application_method = excluded.application_method,
+                pre_harvest_interval_days = excluded.pre_harvest_interval_days,
+                re_entry_interval_hours = excluded.re_entry_interval_hours,
+                label_reference = excluded.label_reference,
+                safety_notes = excluded.safety_notes,
+                product_cost_total = excluded.product_cost_total,
+                labour_cost = excluded.labour_cost,
+                other_cost = excluded.other_cost,
+                total_expense = excluded.total_expense,
+                photo_uri = excluded.photo_uri,
+                updated_at_epoch_ms = excluded.updated_at_epoch_ms,
+                version = version + 1,
+                sync_state = 'PENDING_UPDATE'
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, session.id)
+            stmt.bindText(2, session.establishmentId)
+            stmt.bindText(3, session.cycleId)
+            stmt.bindText(4, session.plotId)
+            stmt.bindLong(5, session.appliedAtEpochMs)
+            stmt.bindText(6, session.purpose.name)
+            stmt.bindText(7, session.targetName)
+            stmt.bindNullableText(8, session.linkedObservationId)
+            stmt.bindNullableDouble(9, session.waterVolumeLiters)
+            stmt.bindDouble(10, session.appliedArea)
+            stmt.bindText(11, session.areaUnit.name)
+            stmt.bindText(12, session.applicationMethod.name)
+            stmt.bindNullableInt(13, session.preHarvestIntervalDays)
+            stmt.bindNullableInt(14, session.reEntryIntervalHours)
+            stmt.bindText(15, session.labelReference)
+            stmt.bindText(16, session.safetyNotes)
+            stmt.bindNullableDouble(17, session.productCostTotal)
+            stmt.bindNullableDouble(18, session.labourCost)
+            stmt.bindNullableDouble(19, session.otherCost)
+            stmt.bindNullableDouble(20, session.totalExpense)
+            stmt.bindNullableText(21, session.photoUri)
+            stmt.bindLong(22, session.createdAtEpochMs)
+            stmt.bindLong(23, session.updatedAtEpochMs)
+            stmt.step()
+        }
+        conn.prepare("DELETE FROM spray_products WHERE session_id = ?").use { stmt ->
+            stmt.bindText(1, session.id)
+            stmt.step()
+        }
+        session.products.forEach { prod ->
+            conn.prepare(
+                """
+                INSERT INTO spray_products(
+                    id, session_id, product_name, brand, category, active_ingredient, quantity, quantity_unit, product_cost
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent()
+            ).use { stmt ->
+                stmt.bindText(1, prod.id)
+                stmt.bindText(2, session.id)
+                stmt.bindText(3, prod.productName)
+                stmt.bindText(4, prod.brand)
+                stmt.bindText(5, prod.category.name)
+                stmt.bindText(6, prod.activeIngredient)
+                stmt.bindDouble(7, prod.quantity)
+                stmt.bindText(8, prod.quantityUnit.name)
+                stmt.bindNullableDouble(9, prod.productCost)
+                stmt.step()
+            }
+        }
+        sprayTick.value++
+    }
+
+    override suspend fun deleteSpraySession(sessionId: String): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare("DELETE FROM spray_products WHERE session_id = ?").use { stmt ->
+            stmt.bindText(1, sessionId)
+            stmt.step()
+        }
+        conn.prepare("DELETE FROM spray_sessions WHERE id = ?").use { stmt ->
+            stmt.bindText(1, sessionId)
+            stmt.step()
+        }
+        sprayTick.value++
+    }
+
+    override suspend fun getRecentSprayProductNames(limit: Int): List<String> =
+        engine.withConnection { conn ->
+            val list = mutableListOf<String>()
+            conn.prepare(
+                """
+                SELECT DISTINCT sp.product_name
+                FROM spray_products sp
+                JOIN spray_sessions ss ON ss.id = sp.session_id
+                ORDER BY ss.applied_at_epoch_ms DESC
+                LIMIT ?
+                """.trimIndent()
+            ).use { stmt ->
+                stmt.bindInt(1, limit)
+                while (stmt.step()) {
+                    list += stmt.getText(0)
+                }
+            }
+            list
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeObservations(cycleId: String): Flow<List<CropObservation>> =
+        obsTick.mapLatest {
+            engine.withConnection { conn -> queryObservations(conn, cycleId) }
+        }
+
+    override suspend fun upsertObservation(observation: CropObservation): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare(
+            """
+            INSERT INTO crop_observations(
+                id, establishment_id, cycle_id, plot_id, observed_at_epoch_ms, category, title,
+                description, severity, status, photo_uri, created_at_epoch_ms, updated_at_epoch_ms
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                observed_at_epoch_ms = excluded.observed_at_epoch_ms,
+                category = excluded.category,
+                title = excluded.title,
+                description = excluded.description,
+                severity = excluded.severity,
+                status = excluded.status,
+                photo_uri = excluded.photo_uri,
+                updated_at_epoch_ms = excluded.updated_at_epoch_ms,
+                version = version + 1,
+                sync_state = 'PENDING_UPDATE'
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, observation.id)
+            stmt.bindText(2, observation.establishmentId)
+            stmt.bindText(3, observation.cycleId)
+            stmt.bindText(4, observation.plotId)
+            stmt.bindLong(5, observation.observedAtEpochMs)
+            stmt.bindText(6, observation.category.name)
+            stmt.bindText(7, observation.title)
+            stmt.bindText(8, observation.description)
+            stmt.bindNullableText(9, observation.severity?.name)
+            stmt.bindText(10, observation.status.name)
+            stmt.bindNullableText(11, observation.photoUri)
+            stmt.bindLong(12, observation.createdAtEpochMs)
+            stmt.bindLong(13, observation.updatedAtEpochMs)
+            stmt.step()
+        }
+        obsTick.value++
+    }
+
+    override suspend fun deleteObservation(observationId: String): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare("DELETE FROM crop_observations WHERE id = ?").use { stmt ->
+            stmt.bindText(1, observationId)
+            stmt.step()
+        }
+        obsTick.value++
     }
 
     private fun queryFarms(conn: SQLiteConnection, includeArchived: Boolean): List<Farm> {
@@ -422,7 +800,7 @@ class SqliteFarmStore(
             """
             SELECT id, establishment_id, cycle_id, plot_id, record_type, title, notes, occurred_at_epoch_ms,
                    amount, quantity, unit, harvest_kg, unit_price, labour_count, wage_amount,
-                   worker_ref_id, product_ref_id, equipment_ref_id, payment_ref_id, photo_uri,
+                   worker_ref_id, product_ref_id, equipment_ref_id, payment_ref_id, source_session_id, photo_uri,
                    created_at_epoch_ms, updated_at_epoch_ms
             FROM farm_records
             WHERE cycle_id = ?
@@ -457,10 +835,203 @@ class SqliteFarmStore(
         productRefId = if (stmt.isNull(16)) null else stmt.getText(16),
         equipmentRefId = if (stmt.isNull(17)) null else stmt.getText(17),
         paymentRefId = if (stmt.isNull(18)) null else stmt.getText(18),
-        photoUri = if (stmt.isNull(19)) null else stmt.getText(19),
-        createdAtEpochMs = stmt.getLong(20),
-        updatedAtEpochMs = stmt.getLong(21),
+        sourceSessionId = if (stmt.isNull(19)) null else stmt.getText(19),
+        photoUri = if (stmt.isNull(20)) null else stmt.getText(20),
+        createdAtEpochMs = stmt.getLong(21),
+        updatedAtEpochMs = stmt.getLong(22),
     )
+
+    private fun queryProgressPhotos(conn: SQLiteConnection, cycleId: String): List<CropProgressPhoto> {
+        val list = mutableListOf<CropProgressPhoto>()
+        conn.prepare(
+            """
+            SELECT id, establishment_id, cycle_id, plot_id, local_file_path, photo_date_epoch_ms,
+                   crop_stage, category, notes, latitude, longitude, observation_id,
+                   created_at_epoch_ms, updated_at_epoch_ms
+            FROM crop_progress_photos WHERE cycle_id = ? ORDER BY photo_date_epoch_ms DESC
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, cycleId)
+            while (stmt.step()) {
+                list += CropProgressPhoto(
+                    id = stmt.getText(0),
+                    establishmentId = stmt.getText(1),
+                    cycleId = stmt.getText(2),
+                    plotId = stmt.getText(3),
+                    localFilePath = stmt.getText(4),
+                    photoDateEpochMs = stmt.getLong(5),
+                    cropStage = CropStage.valueOf(stmt.getText(6)),
+                    category = PhotoCategory.valueOf(stmt.getText(7)),
+                    notes = stmt.getText(8),
+                    latitude = if (stmt.isNull(9)) null else stmt.getDouble(9),
+                    longitude = if (stmt.isNull(10)) null else stmt.getDouble(10),
+                    observationId = if (stmt.isNull(11)) null else stmt.getText(11),
+                    createdAtEpochMs = stmt.getLong(12),
+                    updatedAtEpochMs = stmt.getLong(13),
+                )
+            }
+        }
+        return list
+    }
+
+    private fun queryFertilizerSessions(conn: SQLiteConnection, cycleId: String): List<FertilizerSession> {
+        val sessions = mutableListOf<FertilizerSession>()
+        conn.prepare(
+            """
+            SELECT id, establishment_id, cycle_id, plot_id, applied_at_epoch_ms, applied_area, area_unit,
+                   application_method, notes, product_cost_total, labour_cost, other_cost, total_expense,
+                   photo_uri, created_at_epoch_ms, updated_at_epoch_ms
+            FROM fertilizer_sessions WHERE cycle_id = ? ORDER BY applied_at_epoch_ms DESC
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, cycleId)
+            while (stmt.step()) {
+                val sid = stmt.getText(0)
+                sessions += FertilizerSession(
+                    id = sid,
+                    establishmentId = stmt.getText(1),
+                    cycleId = stmt.getText(2),
+                    plotId = stmt.getText(3),
+                    appliedAtEpochMs = stmt.getLong(4),
+                    appliedArea = stmt.getDouble(5),
+                    areaUnit = AreaUnit.valueOf(stmt.getText(6)),
+                    applicationMethod = ApplicationMethod.valueOf(stmt.getText(7)),
+                    notes = stmt.getText(8),
+                    productCostTotal = if (stmt.isNull(9)) null else stmt.getDouble(9),
+                    labourCost = if (stmt.isNull(10)) null else stmt.getDouble(10),
+                    otherCost = if (stmt.isNull(11)) null else stmt.getDouble(11),
+                    totalExpense = if (stmt.isNull(12)) null else stmt.getDouble(12),
+                    photoUri = if (stmt.isNull(13)) null else stmt.getText(13),
+                    products = queryFertilizerProducts(conn, sid),
+                    createdAtEpochMs = stmt.getLong(14),
+                    updatedAtEpochMs = stmt.getLong(15),
+                )
+            }
+        }
+        return sessions
+    }
+
+    private fun queryFertilizerProducts(conn: SQLiteConnection, sessionId: String): List<FertilizerProductEntry> {
+        val list = mutableListOf<FertilizerProductEntry>()
+        conn.prepare(
+            "SELECT id, session_id, product_name, fertilizer_type, brand, quantity, quantity_unit, product_cost FROM fertilizer_products WHERE session_id = ?"
+        ).use { stmt ->
+            stmt.bindText(1, sessionId)
+            while (stmt.step()) {
+                list += FertilizerProductEntry(
+                    id = stmt.getText(0),
+                    sessionId = stmt.getText(1),
+                    productName = stmt.getText(2),
+                    fertilizerType = FertilizerType.valueOf(stmt.getText(3)),
+                    brand = stmt.getText(4),
+                    quantity = stmt.getDouble(5),
+                    quantityUnit = FertilizerQuantityUnit.valueOf(stmt.getText(6)),
+                    productCost = if (stmt.isNull(7)) null else stmt.getDouble(7),
+                )
+            }
+        }
+        return list
+    }
+
+    private fun querySpraySessions(conn: SQLiteConnection, cycleId: String): List<SpraySession> {
+        val sessions = mutableListOf<SpraySession>()
+        conn.prepare(
+            """
+            SELECT id, establishment_id, cycle_id, plot_id, applied_at_epoch_ms, purpose, target_name,
+                   linked_observation_id, water_volume_liters, applied_area, area_unit, application_method,
+                   pre_harvest_interval_days, re_entry_interval_hours, label_reference, safety_notes,
+                   product_cost_total, labour_cost, other_cost, total_expense, photo_uri,
+                   created_at_epoch_ms, updated_at_epoch_ms
+            FROM spray_sessions WHERE cycle_id = ? ORDER BY applied_at_epoch_ms DESC
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, cycleId)
+            while (stmt.step()) {
+                val sid = stmt.getText(0)
+                sessions += SpraySession(
+                    id = sid,
+                    establishmentId = stmt.getText(1),
+                    cycleId = stmt.getText(2),
+                    plotId = stmt.getText(3),
+                    appliedAtEpochMs = stmt.getLong(4),
+                    purpose = SprayPurpose.valueOf(stmt.getText(5)),
+                    targetName = stmt.getText(6),
+                    linkedObservationId = if (stmt.isNull(7)) null else stmt.getText(7),
+                    waterVolumeLiters = if (stmt.isNull(8)) null else stmt.getDouble(8),
+                    appliedArea = stmt.getDouble(9),
+                    areaUnit = AreaUnit.valueOf(stmt.getText(10)),
+                    applicationMethod = ApplicationMethod.valueOf(stmt.getText(11)),
+                    preHarvestIntervalDays = if (stmt.isNull(12)) null else stmt.getInt(12),
+                    reEntryIntervalHours = if (stmt.isNull(13)) null else stmt.getInt(13),
+                    labelReference = stmt.getText(14),
+                    safetyNotes = stmt.getText(15),
+                    productCostTotal = if (stmt.isNull(16)) null else stmt.getDouble(16),
+                    labourCost = if (stmt.isNull(17)) null else stmt.getDouble(17),
+                    otherCost = if (stmt.isNull(18)) null else stmt.getDouble(18),
+                    totalExpense = if (stmt.isNull(19)) null else stmt.getDouble(19),
+                    photoUri = if (stmt.isNull(20)) null else stmt.getText(20),
+                    products = querySprayProducts(conn, sid),
+                    createdAtEpochMs = stmt.getLong(21),
+                    updatedAtEpochMs = stmt.getLong(22),
+                )
+            }
+        }
+        return sessions
+    }
+
+    private fun querySprayProducts(conn: SQLiteConnection, sessionId: String): List<SprayProductEntry> {
+        val list = mutableListOf<SprayProductEntry>()
+        conn.prepare(
+            "SELECT id, session_id, product_name, brand, category, active_ingredient, quantity, quantity_unit, product_cost FROM spray_products WHERE session_id = ?"
+        ).use { stmt ->
+            stmt.bindText(1, sessionId)
+            while (stmt.step()) {
+                list += SprayProductEntry(
+                    id = stmt.getText(0),
+                    sessionId = stmt.getText(1),
+                    productName = stmt.getText(2),
+                    brand = stmt.getText(3),
+                    category = SprayCategory.valueOf(stmt.getText(4)),
+                    activeIngredient = stmt.getText(5),
+                    quantity = stmt.getDouble(6),
+                    quantityUnit = SprayProductUnit.valueOf(stmt.getText(7)),
+                    productCost = if (stmt.isNull(8)) null else stmt.getDouble(8),
+                )
+            }
+        }
+        return list
+    }
+
+    private fun queryObservations(conn: SQLiteConnection, cycleId: String): List<CropObservation> {
+        val list = mutableListOf<CropObservation>()
+        conn.prepare(
+            """
+            SELECT id, establishment_id, cycle_id, plot_id, observed_at_epoch_ms, category, title,
+                   description, severity, status, photo_uri, created_at_epoch_ms, updated_at_epoch_ms
+            FROM crop_observations WHERE cycle_id = ? ORDER BY observed_at_epoch_ms DESC
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, cycleId)
+            while (stmt.step()) {
+                list += CropObservation(
+                    id = stmt.getText(0),
+                    establishmentId = stmt.getText(1),
+                    cycleId = stmt.getText(2),
+                    plotId = stmt.getText(3),
+                    observedAtEpochMs = stmt.getLong(4),
+                    category = ObservationCategory.valueOf(stmt.getText(5)),
+                    title = stmt.getText(6),
+                    description = stmt.getText(7),
+                    severity = if (stmt.isNull(8)) null else ObservationSeverity.valueOf(stmt.getText(8)),
+                    status = ObservationStatus.valueOf(stmt.getText(9)),
+                    photoUri = if (stmt.isNull(10)) null else stmt.getText(10),
+                    createdAtEpochMs = stmt.getLong(11),
+                    updatedAtEpochMs = stmt.getLong(12),
+                )
+            }
+        }
+        return list
+    }
 
     private fun SQLiteStatement.bindNullableText(index: Int, value: String?) {
         if (value == null) bindNull(index) else bindText(index, value)

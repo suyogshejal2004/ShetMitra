@@ -136,6 +136,7 @@ data class FarmRecord(
     val productRefId: String? = null,
     val equipmentRefId: String? = null,
     val paymentRefId: String? = null,
+    val sourceSessionId: String? = null,
     val photoUri: String? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,

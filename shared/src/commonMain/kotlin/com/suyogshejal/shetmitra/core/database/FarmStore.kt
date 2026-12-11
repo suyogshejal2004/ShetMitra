@@ -2,12 +2,16 @@ package com.suyogshejal.shetmitra.core.database
 
 import com.suyogshejal.shetmitra.core.common.AppResult
 import com.suyogshejal.shetmitra.features.farm.domain.CropEstablishment
+import com.suyogshejal.shetmitra.features.farm.domain.CropObservation
+import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
 import com.suyogshejal.shetmitra.features.farm.domain.Farm
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
 import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
 import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
+import com.suyogshejal.shetmitra.features.farm.domain.SpraySession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -42,6 +46,26 @@ interface FarmStore {
     fun observeRecords(cycleId: String): Flow<List<FarmRecord>>
     suspend fun getRecordsForCycles(cycleIds: List<String>): AppResult<Map<String, List<FarmRecord>>>
     suspend fun insertRecord(record: FarmRecord): AppResult<Unit>
+    suspend fun upsertRecordBySourceSession(record: FarmRecord): AppResult<Unit>
+    suspend fun deleteRecordsBySourceSession(sourceSessionId: String): AppResult<Unit>
+
+    fun observeProgressPhotos(cycleId: String): Flow<List<CropProgressPhoto>>
+    suspend fun upsertProgressPhoto(photo: CropProgressPhoto): AppResult<Unit>
+    suspend fun deleteProgressPhoto(photoId: String): AppResult<Unit>
+
+    fun observeFertilizerSessions(cycleId: String): Flow<List<FertilizerSession>>
+    suspend fun upsertFertilizerSession(session: FertilizerSession): AppResult<Unit>
+    suspend fun deleteFertilizerSession(sessionId: String): AppResult<Unit>
+    suspend fun getRecentFertilizerProductNames(limit: Int = 10): List<String>
+
+    fun observeSpraySessions(cycleId: String): Flow<List<SpraySession>>
+    suspend fun upsertSpraySession(session: SpraySession): AppResult<Unit>
+    suspend fun deleteSpraySession(sessionId: String): AppResult<Unit>
+    suspend fun getRecentSprayProductNames(limit: Int = 10): List<String>
+
+    fun observeObservations(cycleId: String): Flow<List<CropObservation>>
+    suspend fun upsertObservation(observation: CropObservation): AppResult<Unit>
+    suspend fun deleteObservation(observationId: String): AppResult<Unit>
 }
 
 class InMemoryFarmStore : FarmStore {
@@ -51,6 +75,10 @@ class InMemoryFarmStore : FarmStore {
     private val establishments = MutableStateFlow<List<CropEstablishment>>(emptyList())
     private val cycles = MutableStateFlow<List<ProductionCycle>>(emptyList())
     private val records = MutableStateFlow<List<FarmRecord>>(emptyList())
+    private val photos = MutableStateFlow<List<CropProgressPhoto>>(emptyList())
+    private val fertilizers = MutableStateFlow<List<FertilizerSession>>(emptyList())
+    private val sprays = MutableStateFlow<List<SpraySession>>(emptyList())
+    private val observations = MutableStateFlow<List<CropObservation>>(emptyList())
 
     override fun observeFarms(includeArchived: Boolean): Flow<List<Farm>> =
         farms.map { list ->
@@ -131,6 +159,93 @@ class InMemoryFarmStore : FarmStore {
 
     override suspend fun insertRecord(record: FarmRecord): AppResult<Unit> = mutex.withLock {
         records.value = records.value.filterNot { it.id == record.id } + record
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun upsertRecordBySourceSession(record: FarmRecord): AppResult<Unit> = mutex.withLock {
+        val sid = record.sourceSessionId
+        records.value = if (sid != null) {
+            records.value.filterNot { it.sourceSessionId == sid || it.id == record.id } + record
+        } else {
+            records.value.filterNot { it.id == record.id } + record
+        }
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun deleteRecordsBySourceSession(sourceSessionId: String): AppResult<Unit> = mutex.withLock {
+        records.value = records.value.filterNot { it.sourceSessionId == sourceSessionId }
+        AppResult.Success(Unit)
+    }
+
+    override fun observeProgressPhotos(cycleId: String): Flow<List<CropProgressPhoto>> =
+        photos.map { list -> list.filter { it.cycleId == cycleId }.sortedByDescending { it.photoDateEpochMs } }
+
+    override suspend fun upsertProgressPhoto(photo: CropProgressPhoto): AppResult<Unit> = mutex.withLock {
+        photos.value = photos.value.filterNot { it.id == photo.id } + photo
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun deleteProgressPhoto(photoId: String): AppResult<Unit> = mutex.withLock {
+        photos.value = photos.value.filterNot { it.id == photoId }
+        AppResult.Success(Unit)
+    }
+
+    override fun observeFertilizerSessions(cycleId: String): Flow<List<FertilizerSession>> =
+        fertilizers.map { list -> list.filter { it.cycleId == cycleId }.sortedByDescending { it.appliedAtEpochMs } }
+
+    override suspend fun upsertFertilizerSession(session: FertilizerSession): AppResult<Unit> = mutex.withLock {
+        fertilizers.value = fertilizers.value.filterNot { it.id == session.id } + session
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun deleteFertilizerSession(sessionId: String): AppResult<Unit> = mutex.withLock {
+        fertilizers.value = fertilizers.value.filterNot { it.id == sessionId }
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun getRecentFertilizerProductNames(limit: Int): List<String> = mutex.withLock {
+        fertilizers.value
+            .sortedByDescending { it.appliedAtEpochMs }
+            .flatMap { it.products }
+            .map { it.productName.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(limit)
+    }
+
+    override fun observeSpraySessions(cycleId: String): Flow<List<SpraySession>> =
+        sprays.map { list -> list.filter { it.cycleId == cycleId }.sortedByDescending { it.appliedAtEpochMs } }
+
+    override suspend fun upsertSpraySession(session: SpraySession): AppResult<Unit> = mutex.withLock {
+        sprays.value = sprays.value.filterNot { it.id == session.id } + session
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun deleteSpraySession(sessionId: String): AppResult<Unit> = mutex.withLock {
+        sprays.value = sprays.value.filterNot { it.id == sessionId }
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun getRecentSprayProductNames(limit: Int): List<String> = mutex.withLock {
+        sprays.value
+            .sortedByDescending { it.appliedAtEpochMs }
+            .flatMap { it.products }
+            .map { it.productName.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(limit)
+    }
+
+    override fun observeObservations(cycleId: String): Flow<List<CropObservation>> =
+        observations.map { list -> list.filter { it.cycleId == cycleId }.sortedByDescending { it.observedAtEpochMs } }
+
+    override suspend fun upsertObservation(observation: CropObservation): AppResult<Unit> = mutex.withLock {
+        observations.value = observations.value.filterNot { it.id == observation.id } + observation
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun deleteObservation(observationId: String): AppResult<Unit> = mutex.withLock {
+        observations.value = observations.value.filterNot { it.id == observationId }
         AppResult.Success(Unit)
     }
 }

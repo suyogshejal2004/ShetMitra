@@ -13,18 +13,36 @@ import com.suyogshejal.shetmitra.core.database.MutexTransactionRunner
 import com.suyogshejal.shetmitra.core.database.PendingOperationStore
 import com.suyogshejal.shetmitra.core.database.TransactionRunner
 import com.suyogshejal.shetmitra.features.farm.data.FarmRepository
+import com.suyogshejal.shetmitra.features.farm.domain.ApplicationMethod
 import com.suyogshejal.shetmitra.features.farm.domain.AreaUnit
 import com.suyogshejal.shetmitra.features.farm.domain.ComparisonIncompatibilityReason
 import com.suyogshejal.shetmitra.features.farm.domain.ComparisonResult
 import com.suyogshejal.shetmitra.features.farm.domain.CropCatalog
+import com.suyogshejal.shetmitra.features.farm.domain.CropObservation
+import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
+import com.suyogshejal.shetmitra.features.farm.domain.CropStage
+import com.suyogshejal.shetmitra.features.farm.domain.CropStagePolicy
 import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerProductEntry
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerType
 import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
+import com.suyogshejal.shetmitra.features.farm.domain.ObservationCategory
+import com.suyogshejal.shetmitra.features.farm.domain.ObservationSeverity
+import com.suyogshejal.shetmitra.features.farm.domain.ObservationStatus
+import com.suyogshejal.shetmitra.features.farm.domain.PhotoCategory
 import com.suyogshejal.shetmitra.features.farm.domain.SeasonComparisonEngine
+import com.suyogshejal.shetmitra.features.farm.domain.SprayCategory
+import com.suyogshejal.shetmitra.features.farm.domain.SprayProductEntry
+import com.suyogshejal.shetmitra.features.farm.domain.SprayProductUnit
+import com.suyogshejal.shetmitra.features.farm.domain.SprayPurpose
+import com.suyogshejal.shetmitra.features.farm.domain.SpraySession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -273,5 +291,124 @@ class FarmSystemTest {
         assertEquals(listOf("banana"), search("keli"))
         assertEquals(listOf("cotton"), search("kapus"))
         assertTrue(CropCatalog.matchesVarietyQuery("Co 86032 (Nira)", "co86032"))
+    }
+
+    @Test
+    fun fertilizerAndSprayLinkSingleExpenseWithoutDoubleCountingAndPreserveCycles() = runBlocking {
+        val db = FakeFarmDatabase()
+        val repo = FarmRepository(db)
+
+        val farm = (repo.saveFarm(ownerUid = null, name = "Test Farm", location = "Pune", totalArea = 5.0, areaUnit = AreaUnit.ACRE, nowMs = 1000L) as AppResult.Success).data
+        val plot = (repo.savePlot(farmId = farm.id, name = "Plot 1", area = 2.0, areaUnit = AreaUnit.ACRE, nowMs = 1100L) as AppResult.Success).data
+        val (est, bahar1) = (repo.createEstablishmentWithInitialCycle(
+            farmId = farm.id,
+            plotId = plot.id,
+            cropType = CropType.POMEGRANATE,
+            cropCatalogId = "pomegranate",
+            cropName = "Pomegranate",
+            variety = "Bhagwa",
+            cultivationArea = 2.0,
+            areaUnit = AreaUnit.ACRE,
+            initialCycleTitle = "Bahar 1",
+            nowMs = 1200L,
+        ) as AppResult.Success).data
+
+        // Configurable crop stages
+        assertTrue(CropStage.ETHREL_DEFOLIATION in CropStagePolicy.stagesFor(CropType.POMEGRANATE))
+        assertTrue(CropStage.TILLERING in CropStagePolicy.stagesFor(CropType.SUGARCANE))
+
+        // Progress photo
+        val photo = CropProgressPhoto(
+            id = "ph1",
+            establishmentId = est.id,
+            cycleId = bahar1.id,
+            plotId = plot.id,
+            localFilePath = "/tmp/crop1.jpg",
+            photoDateEpochMs = 1250L,
+            cropStage = CropStage.FLOWERING,
+            category = PhotoCategory.FLOWERING,
+            notes = "Good flowering",
+            createdAtEpochMs = 1250L,
+            updatedAtEpochMs = 1250L,
+        )
+        repo.saveProgressPhoto(photo)
+        assertEquals(1, repo.observeProgressPhotos(bahar1.id).first().size)
+
+        // Multi-product fertilizer session
+        val fert = FertilizerSession(
+            id = "fert1",
+            establishmentId = est.id,
+            cycleId = bahar1.id,
+            plotId = plot.id,
+            appliedAtEpochMs = 1300L,
+            appliedArea = 2.0,
+            areaUnit = AreaUnit.ACRE,
+            applicationMethod = ApplicationMethod.DRIP_FERTIGATION,
+            products = listOf(
+                FertilizerProductEntry("fp1", "fert1", "19:19:19 NPK", FertilizerType.CHEMICAL, "Mahadhan", 10.0, FertilizerQuantityUnit.KG, 1200.0),
+                FertilizerProductEntry("fp2", "fert1", "Humic Acid", FertilizerType.ORGANIC, "", 2.0, FertilizerQuantityUnit.LITER, 500.0),
+            ),
+            productCostTotal = 1700.0,
+            labourCost = 300.0,
+            totalExpense = 2000.0,
+            createdAtEpochMs = 1300L,
+            updatedAtEpochMs = 1300L,
+        )
+        repo.saveFertilizerSession(fert)
+        assertEquals(1, repo.observeFertilizerSessions(bahar1.id).first().size)
+        assertEquals(1, repo.observeRecords(bahar1.id).first().size)
+        assertEquals(2000.0, repo.observeRecords(bahar1.id).first().first().amount)
+
+        // Updating fertilizer session must NOT duplicate linked expense
+        repo.saveFertilizerSession(fert.copy(totalExpense = 2500.0, updatedAtEpochMs = 1350L))
+        assertEquals(1, repo.observeRecords(bahar1.id).first().size)
+        assertEquals(2500.0, repo.observeRecords(bahar1.id).first().first().amount)
+
+        // Observation + linked Spray session
+        val obs = CropObservation(
+            id = "obs1",
+            establishmentId = est.id,
+            cycleId = bahar1.id,
+            plotId = plot.id,
+            observedAtEpochMs = 1400L,
+            category = ObservationCategory.PEST,
+            title = "Thrips noticed",
+            severity = ObservationSeverity.MEDIUM,
+            status = ObservationStatus.OPEN,
+            createdAtEpochMs = 1400L,
+            updatedAtEpochMs = 1400L,
+        )
+        repo.saveObservation(obs)
+
+        val spray = SpraySession(
+            id = "spr1",
+            establishmentId = est.id,
+            cycleId = bahar1.id,
+            plotId = plot.id,
+            appliedAtEpochMs = 1500L,
+            purpose = SprayPurpose.PEST_CONTROL,
+            targetName = "Thrips",
+            linkedObservationId = obs.id,
+            waterVolumeLiters = 200.0,
+            appliedArea = 2.0,
+            areaUnit = AreaUnit.ACRE,
+            applicationMethod = ApplicationMethod.FOLIAR,
+            preHarvestIntervalDays = 7,
+            reEntryIntervalHours = 12,
+            products = listOf(
+                SprayProductEntry("sp1", "spr1", "Spinosad", "", SprayCategory.INSECTICIDE, "Spinosad 45% SC", 75.0, SprayProductUnit.ML, 900.0),
+            ),
+            totalExpense = 900.0,
+            createdAtEpochMs = 1500L,
+            updatedAtEpochMs = 1500L,
+        )
+        repo.saveSpraySession(spray)
+        assertEquals(2, repo.observeRecords(bahar1.id).first().size)
+
+        // Delete fertilizer session removes linked expense cleanly
+        repo.deleteFertilizerSession("fert1", nowMs = 1600L)
+        assertEquals(1, repo.observeRecords(bahar1.id).first().size)
+        assertEquals("spr1", repo.observeRecords(bahar1.id).first().first().sourceSessionId)
+        Unit
     }
 }

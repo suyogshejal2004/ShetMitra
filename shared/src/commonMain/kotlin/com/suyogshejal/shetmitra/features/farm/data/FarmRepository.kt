@@ -8,14 +8,19 @@ import com.suyogshejal.shetmitra.features.farm.domain.AreaUnit
 import com.suyogshejal.shetmitra.features.farm.domain.ComparisonResult
 import com.suyogshejal.shetmitra.features.farm.domain.CropEstablishment
 import com.suyogshejal.shetmitra.features.farm.domain.CropLifecyclePolicy
+import com.suyogshejal.shetmitra.features.farm.domain.CropObservation
+import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
 import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
 import com.suyogshejal.shetmitra.features.farm.domain.Farm
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
+import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
 import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
 import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
 import com.suyogshejal.shetmitra.features.farm.domain.SeasonComparisonEngine
+import com.suyogshejal.shetmitra.features.farm.domain.SpraySession
 import kotlinx.coroutines.flow.Flow
 import kotlin.random.Random
 
@@ -233,6 +238,142 @@ class FarmRepository(
             val res = database.farmStore.insertRecord(record)
             if (res.isSuccess) {
                 enqueueOp("farm_record", record.id, SyncOperationType.CREATE, record.title, record.createdAtEpochMs)
+            }
+            res
+        }
+
+    fun observeProgressPhotos(cycleId: String): Flow<List<CropProgressPhoto>> =
+        database.farmStore.observeProgressPhotos(cycleId)
+
+    suspend fun saveProgressPhoto(photo: CropProgressPhoto): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            val res = database.farmStore.upsertProgressPhoto(photo)
+            if (res.isSuccess) {
+                enqueueOp("crop_progress_photo", photo.id, SyncOperationType.CREATE, photo.cropStage.name, photo.updatedAtEpochMs)
+            }
+            res
+        }
+
+    suspend fun deleteProgressPhoto(photoId: String, nowMs: Long): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            val res = database.farmStore.deleteProgressPhoto(photoId)
+            if (res.isSuccess) {
+                enqueueOp("crop_progress_photo", photoId, SyncOperationType.DELETE, "{}", nowMs)
+            }
+            res
+        }
+
+    fun observeFertilizerSessions(cycleId: String): Flow<List<FertilizerSession>> =
+        database.farmStore.observeFertilizerSessions(cycleId)
+
+    suspend fun getRecentFertilizerProductNames(): List<String> =
+        database.farmStore.getRecentFertilizerProductNames()
+
+    suspend fun saveFertilizerSession(session: FertilizerSession): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            val res = database.farmStore.upsertFertilizerSession(session)
+            if (res.isError) return@runInTransaction res
+
+            val total = session.totalExpense
+            if (total != null && total >= 0.0) {
+                val title = session.products.joinToString(", ") { it.productName }.ifBlank { session.applicationMethod.name }
+                val linkedRecord = FarmRecord(
+                    id = "rec_fert_${session.id}",
+                    establishmentId = session.establishmentId,
+                    cycleId = session.cycleId,
+                    plotId = session.plotId,
+                    recordType = FarmRecordType.FERTILIZER,
+                    title = title,
+                    notes = session.notes,
+                    occurredAtEpochMs = session.appliedAtEpochMs,
+                    amount = total,
+                    sourceSessionId = session.id,
+                    photoUri = session.photoUri,
+                    createdAtEpochMs = session.createdAtEpochMs,
+                    updatedAtEpochMs = session.updatedAtEpochMs,
+                )
+                database.farmStore.upsertRecordBySourceSession(linkedRecord)
+            } else {
+                database.farmStore.deleteRecordsBySourceSession(session.id)
+            }
+            enqueueOp("fertilizer_session", session.id, SyncOperationType.CREATE, session.applicationMethod.name, session.updatedAtEpochMs)
+            AppResult.Success(Unit)
+        }
+
+    suspend fun deleteFertilizerSession(sessionId: String, nowMs: Long): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            database.farmStore.deleteRecordsBySourceSession(sessionId)
+            val res = database.farmStore.deleteFertilizerSession(sessionId)
+            if (res.isSuccess) {
+                enqueueOp("fertilizer_session", sessionId, SyncOperationType.DELETE, "{}", nowMs)
+            }
+            res
+        }
+
+    fun observeSpraySessions(cycleId: String): Flow<List<SpraySession>> =
+        database.farmStore.observeSpraySessions(cycleId)
+
+    suspend fun getRecentSprayProductNames(): List<String> =
+        database.farmStore.getRecentSprayProductNames()
+
+    suspend fun saveSpraySession(session: SpraySession): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            val res = database.farmStore.upsertSpraySession(session)
+            if (res.isError) return@runInTransaction res
+
+            val total = session.totalExpense
+            if (total != null && total >= 0.0) {
+                val title = session.products.joinToString(", ") { it.productName }.ifBlank { session.purpose.name }
+                val linkedRecord = FarmRecord(
+                    id = "rec_spray_${session.id}",
+                    establishmentId = session.establishmentId,
+                    cycleId = session.cycleId,
+                    plotId = session.plotId,
+                    recordType = FarmRecordType.SPRAY,
+                    title = title,
+                    notes = session.targetName.ifBlank { session.safetyNotes },
+                    occurredAtEpochMs = session.appliedAtEpochMs,
+                    amount = total,
+                    sourceSessionId = session.id,
+                    photoUri = session.photoUri,
+                    createdAtEpochMs = session.createdAtEpochMs,
+                    updatedAtEpochMs = session.updatedAtEpochMs,
+                )
+                database.farmStore.upsertRecordBySourceSession(linkedRecord)
+            } else {
+                database.farmStore.deleteRecordsBySourceSession(session.id)
+            }
+            enqueueOp("spray_session", session.id, SyncOperationType.CREATE, session.purpose.name, session.updatedAtEpochMs)
+            AppResult.Success(Unit)
+        }
+
+    suspend fun deleteSpraySession(sessionId: String, nowMs: Long): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            database.farmStore.deleteRecordsBySourceSession(sessionId)
+            val res = database.farmStore.deleteSpraySession(sessionId)
+            if (res.isSuccess) {
+                enqueueOp("spray_session", sessionId, SyncOperationType.DELETE, "{}", nowMs)
+            }
+            res
+        }
+
+    fun observeObservations(cycleId: String): Flow<List<CropObservation>> =
+        database.farmStore.observeObservations(cycleId)
+
+    suspend fun saveObservation(observation: CropObservation): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            val res = database.farmStore.upsertObservation(observation)
+            if (res.isSuccess) {
+                enqueueOp("crop_observation", observation.id, SyncOperationType.CREATE, observation.title, observation.updatedAtEpochMs)
+            }
+            res
+        }
+
+    suspend fun deleteObservation(observationId: String, nowMs: Long): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            val res = database.farmStore.deleteObservation(observationId)
+            if (res.isSuccess) {
+                enqueueOp("crop_observation", observationId, SyncOperationType.DELETE, "{}", nowMs)
             }
             res
         }

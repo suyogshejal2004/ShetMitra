@@ -79,6 +79,7 @@ kotlin {
         }
         androidMain.get().dependsOn(sqliteMain)
         androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
             implementation(project.dependencies.platform(libs.firebase.bom))

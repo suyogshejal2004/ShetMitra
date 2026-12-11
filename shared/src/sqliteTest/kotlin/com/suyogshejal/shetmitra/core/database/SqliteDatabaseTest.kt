@@ -5,15 +5,23 @@ import com.suyogshejal.shetmitra.core.common.DispatcherProvider
 import com.suyogshejal.shetmitra.core.sync.PendingOperation
 import com.suyogshejal.shetmitra.core.sync.PendingOperationStatus
 import com.suyogshejal.shetmitra.core.sync.SyncOperationType
+import com.suyogshejal.shetmitra.features.farm.domain.ApplicationMethod
 import com.suyogshejal.shetmitra.features.farm.domain.AreaUnit
 import com.suyogshejal.shetmitra.features.farm.domain.CropEstablishment
+import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
+import com.suyogshejal.shetmitra.features.farm.domain.CropStage
 import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
 import com.suyogshejal.shetmitra.features.farm.domain.Farm
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerProductEntry
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
+import com.suyogshejal.shetmitra.features.farm.domain.FertilizerType
 import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
 import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
+import com.suyogshejal.shetmitra.features.farm.domain.PhotoCategory
 import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -303,8 +311,8 @@ class SqliteDatabaseTest {
         v1.metadataStore.put("legacy_key", "preserved")
         v1.close()
 
-        val v2 = SqliteDatabaseEngine(path, DatabaseConfig(version = 3, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
-        assertEquals(3, v2.currentSchemaVersion())
+        val v2 = SqliteDatabaseEngine(path, DatabaseConfig(version = 4, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
+        assertEquals(4, v2.currentSchemaVersion())
         assertEquals("preserved", v2.metadataStore.get("legacy_key").getOrNull())
 
         v2.farmStore.upsertFarm(
@@ -336,14 +344,35 @@ class SqliteDatabaseTest {
         v2.farmStore.insertRecord(
             FarmRecord("r1", "e1", "c1", "p1", FarmRecordType.SPRAY, "Copper Spray", occurredAtEpochMs = 140L, amount = 1200.0, createdAtEpochMs = 140L, updatedAtEpochMs = 140L),
         )
+        v2.farmStore.upsertProgressPhoto(
+            CropProgressPhoto("ph1", "e1", "c1", "p1", "/tmp/p1.jpg", 150L, CropStage.FLOWERING, PhotoCategory.FLOWERING, "Stage 1", createdAtEpochMs = 150L, updatedAtEpochMs = 150L),
+        )
+        v2.farmStore.upsertFertilizerSession(
+            FertilizerSession(
+                id = "fs1",
+                establishmentId = "e1",
+                cycleId = "c1",
+                plotId = "p1",
+                appliedAtEpochMs = 160L,
+                appliedArea = 3.0,
+                areaUnit = AreaUnit.ACRE,
+                applicationMethod = ApplicationMethod.DRIP_FERTIGATION,
+                products = listOf(FertilizerProductEntry("fp1", "fs1", "Urea", FertilizerType.CHEMICAL, "", 25.0, FertilizerQuantityUnit.KG, 400.0)),
+                totalExpense = 400.0,
+                createdAtEpochMs = 160L,
+                updatedAtEpochMs = 160L,
+            ),
+        )
         v2.close()
 
-        val reopened = SqliteDatabaseEngine(path, DatabaseConfig(version = 3, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
+        val reopened = SqliteDatabaseEngine(path, DatabaseConfig(version = 4, migrations = DEFAULT_DATABASE_MIGRATIONS), dispatchers)
         assertEquals(1, reopened.farmStore.observeFarms(false).first().size)
         assertEquals(1, reopened.farmStore.observePlots("f1").first().size)
         assertEquals(1, reopened.farmStore.observeEstablishments("f1").first().size)
         assertEquals(1, reopened.farmStore.observeCycles("e1").first().size)
         assertEquals(1200.0, reopened.farmStore.observeRecords("c1").first().first().amount)
+        assertEquals(1, reopened.farmStore.observeProgressPhotos("c1").first().size)
+        assertEquals(1, reopened.farmStore.observeFertilizerSessions("c1").first().first().products.size)
         reopened.close()
         Unit
     }
