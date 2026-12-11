@@ -186,4 +186,107 @@
     <string name="responsive_form_title">Adaptive Form</string>
     <string name="responsive_dialog_title">Responsive Dialog</string>
     <string name="responsive_dialog_body">Dialog width adapts cleanly on Tablet and Desktop screens.</string>
+
+    <!-- Splash, Onboarding & Authentication -->
+    <string name="app_tagline">Smart Family Farm &amp; Agri-Business Companion</string>
+    <string name="splash_restoring_session">Checking your session…</string>
+    <string name="splash_restore_failed">Could not restore your session. Please try again or continue offline.</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_1_title">Manage Farming Activities</string>
+    <string name="onboarding_1_desc">Track crops, dairy, and livestock operations in one calm, organized workspace.</string>
+    <string name="onboarding_2_title">Track Expenses &amp; Income</string>
+    <string name="onboarding_2_desc">Record daily sales, feed, labor, and farm finances with clear summaries.</string>
+    <string name="onboarding_3_title">Offline-First &amp; Reliable</string>
+    <string name="onboarding_3_desc">Work seamlessly in the field without internet and keep your records safe.</string>
+
+    <string name="auth_login_title">Welcome Back</string>
+    <string name="auth_login_subtitle">Sign in to access your farm workspace</string>
+    <string name="auth_email_label">Email Address</string>
+    <string name="auth_email_placeholder">you@example.com</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_forgot_password">Forgot Password?</string>
+    <string name="auth_sign_in">Sign In</string>
+    <string name="auth_or_divider">or</string>
+    <string name="auth_continue_google">Continue with Google</string>
+    <string name="auth_continue_guest">Continue as Guest</string>
+    <string name="auth_offline_guest_cta">Continue Offline as Guest</string>
+    <string name="auth_no_account">New to ShetkariMitra?</string>
+    <string name="auth_create_account_cta">Create Account</string>
+
+    <string name="auth_signup_title">Create Account</string>
+    <string name="auth_signup_subtitle">Start managing your farm records securely</string>
+    <string name="auth_full_name_label">Full Name</string>
+    <string name="auth_full_name_placeholder">Enter your full name</string>
+    <string name="auth_confirm_password_label">Confirm Password</string>
+    <string name="auth_terms_acknowledgement">I agree to the Terms of Service and Privacy Policy</string>
+    <string name="auth_terms_required_error">Please accept the Terms and Privacy Policy to continue</string>
+    <string name="auth_have_account">Already have an account?</string>
+    <string name="auth_sign_in_cta">Sign In</string>
+
+    <string name="auth_forgot_title">Reset Password</string>
+    <string name="auth_forgot_subtitle">Enter your email address and we will send a password reset link if an account exists.</string>
+    <string name="auth_send_reset_link">Send Reset Link</string>
+    <string name="auth_reset_sent_title">Check Your Inbox</string>
+    <string name="auth_reset_sent_body">If an account is registered for %1$s, a password reset link has been sent.</string>
+    <string name="auth_resend_reset">Resend Email</string>
+    <string name="auth_resend_cooldown">Resend available in %1$ds</string>
+    <string name="auth_back_to_login">Back to Sign In</string>
+
+    <string name="auth_verify_title">Verify Your Email</string>
+    <string name="auth_verify_subtitle">We sent a verification link to %1$s. Please verify to continue.</string>
+    <string name="auth_verify_check">I Have Verified</string>
+    <string name="auth_verify_resend">Resend Verification Email</string>
+    <string name="auth_verify_resent_notice">Verification email sent.</string>
+
+    <string name="auth_account_title">Account &amp; Security</string>
+    <string name="auth_guest_badge">Guest Mode</string>
+    <string name="auth_signed_in_badge">Verified Account</string>
+    <string name="auth_upgrade_guest_title">Save Your Guest Account</string>
+    <string name="auth_upgrade_guest_body">Link your email or Google account to keep your current farm ID and records safe.</string>
+    <string name="auth_link_email">Link Email &amp; Password</string>
+    <string name="auth_link_google">Link Google Account</string>
+    <string name="auth_change_password">Change Password</string>
+    <string name="auth_current_password">Current Password</string>
+    <string name="auth_new_password">New Password</string>
+    <string name="auth_confirm_new_password">Confirm New Password</string>
+    <string name="auth_password_updated">Password updated successfully.</string>
+    <string name="auth_sign_out">Sign Out</string>
+    <string name="auth_delete_account">Delete Account</string>
+    <string name="auth_delete_account_confirm_title">Delete Account Permanently?</string>
+    <string name="auth_delete_account_confirm_body">Your authentication account will be permanently deleted. Enter your current password if required.</string>
+
+    <!-- Main App & Developer Tools -->
+    <string name="main_home_title">ShetkariMitra Home</string>
+    <string name="main_home_welcome">Welcome, %1$s</string>
+    <string name="main_home_guest_welcome">Welcome, Guest Farmer</string>
+    <string name="main_home_local_ready">Local SQLite storage is active and ready for offline farm records.</string>
+    <string name="main_dev_tools_title">Developer Tools &amp; Showcases</string>
+    <string name="main_open_component_showcase">Open Component Showcase</string>
+    <string name="main_open_responsive_showcase">Open Responsive Layout Showcase</string>
+
+    <!-- Auth Errors -->
+    <string name="err_auth_invalid_email">Please enter a valid email address.</string>
+    <string name="err_auth_weak_password">Password must be at least 8 characters with a letter and a number.</string>
+    <string name="err_auth_password_mismatch">Passwords do not match.</string>
+    <string name="err_auth_empty_name">Please enter your full name.</string>
+    <string name="err_auth_empty_password">Please enter your password.</string>
+    <string name="err_auth_cancelled">Sign-in was cancelled.</string>
+    <string name="err_auth_invalid_credentials">Email or password is incorrect.</string>
+    <string name="err_auth_user_not_found">No account found with this email.</string>
+    <string name="err_auth_email_in_use">An account with this email already exists.</string>
+    <string name="err_auth_credential_in_use">This credential is already linked to another account.</string>
+    <string name="err_auth_account_collision">An account already exists with a different sign-in method.</string>
+    <string name="err_auth_operation_not_allowed">This sign-in method is currently disabled.</string>
+    <string name="err_auth_invalid_code">The verification code is invalid.</string>
+    <string name="err_auth_expired_code">The verification link has expired. Please request a new one.</string>
+    <string name="err_auth_reauth_required">For security, please enter your current password or sign in again.</string>
+    <string name="err_auth_session_expired">Your session has expired. Please sign in again.</string>
+    <string name="err_auth_too_many_requests">Too many attempts. Please wait a moment and try again.</string>
+    <string name="err_auth_network">Network unavailable. Check your connection and try again.</string>
+    <string name="err_auth_google_failed">Google Sign-In could not be completed. Please try again.</string>
+    <string name="err_auth_linking_failed">Could not link this account. Please try again.</string>
+    <string name="err_auth_config">Authentication is not configured for this build.</string>
+    <string name="err_auth_unexpected">Something went wrong during authentication. Please try again.</string>
 </resources>

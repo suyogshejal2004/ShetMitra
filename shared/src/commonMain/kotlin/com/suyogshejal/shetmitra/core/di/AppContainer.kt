@@ -1,5 +1,8 @@
 package com.suyogshejal.shetmitra.core.di
 
+import com.suyogshejal.shetmitra.core.auth.AuthGateway
+import com.suyogshejal.shetmitra.core.auth.AuthRepository
+import com.suyogshejal.shetmitra.core.auth.createPlatformAuthGateway
 import com.suyogshejal.shetmitra.core.common.DispatcherProvider
 import com.suyogshejal.shetmitra.core.common.createDispatcherProvider
 import com.suyogshejal.shetmitra.core.database.AppDatabaseFoundation
@@ -17,7 +20,6 @@ import com.suyogshejal.shetmitra.localization.createPlatformLanguageManager
 
 /**
  * Lightweight, zero-dependency DI container for ShetkariMitra's shared core services.
- * Avoids global mutable singletons while keeping platform wiring explicit.
  */
 class AppContainer(
     val dispatchers: DispatcherProvider,
@@ -25,9 +27,17 @@ class AppContainer(
     val themeManager: ThemeManager,
     val networkMonitor: NetworkMonitor,
     val database: AppDatabaseFoundation,
-    val authGateway: FirebaseAuthGateway = NoOpFirebaseAuthGateway(),
+    val authGateway: AuthGateway = createPlatformAuthGateway(),
+    val legacyFirebaseAuthGateway: FirebaseAuthGateway = NoOpFirebaseAuthGateway(),
     val remoteDocumentGateway: RemoteDocumentGateway = NoOpRemoteDocumentGateway(),
 ) {
+    val authRepository: AuthRepository by lazy {
+        AuthRepository(
+            gateway = authGateway,
+            database = database,
+        )
+    }
+
     companion object {
         fun createDefault(): AppContainer {
             val dispatchers = createDispatcherProvider()
@@ -37,6 +47,7 @@ class AppContainer(
                 themeManager = createPlatformThemeManager(),
                 networkMonitor = createPlatformNetworkMonitor(),
                 database = createPlatformDatabase(dispatchers),
+                authGateway = createPlatformAuthGateway(),
             )
         }
     }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,15 +44,13 @@ abstract class BaseViewModel<State, Event, Effect>(
         dispatcher: CoroutineDispatcher = dispatchers.main,
         onError: (AppError) -> Unit = {},
         block: suspend CoroutineScope.() -> Unit,
-    ) {
-        viewModelScope.launch(dispatcher) {
-            try {
-                block()
-            } catch (c: CancellationException) {
-                throw c
-            } catch (t: Throwable) {
-                onError(t.toAppError())
-            }
+    ): Job = viewModelScope.launch(dispatcher) {
+        try {
+            block()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            onError(t.toAppError())
         }
     }
 }

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyAkAN8m_wnnfjFEeKq5j55MwnwvrNSC0ro</string>
+	<key>GCM_SENDER_ID</key>
+	<string>762944608597</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.example.farmingapp</string>
+	<key>PROJECT_ID</key>
+	<string>personalfarmmanagment</string>
+	<key>STORAGE_BUCKET</key>
+	<string>personalfarmmanagment.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:762944608597:ios:9c2462fad95c31281ab7dc</string>
+	<key>CLIENT_ID</key>
+	<string>762944608597-ffntmivr4oopq28jt97c42h5dphv9b7r.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.762944608597-ffntmivr4oopq28jt97c42h5dphv9b7r</string>
+</dict>
+</plist>

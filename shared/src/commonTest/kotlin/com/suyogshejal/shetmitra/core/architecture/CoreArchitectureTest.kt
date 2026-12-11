@@ -179,7 +179,7 @@ class CoreArchitectureTest {
         assertTrue(monitor.isOnline)
 
         val container = AppContainer.createDefault()
-        assertEquals(null, container.authGateway.currentUserId())
+        assertEquals(null, container.authGateway.currentUser())
         assertEquals(DatabaseConfig().version, container.database.config.version)
     }
 }

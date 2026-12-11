@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "762944608597",
+    "project_id": "personalfarmmanagment",
+    "storage_bucket": "personalfarmmanagment.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:762944608597:android:9c2462fad95c31281ab7dc",
+        "android_client_info": {
+          "package_name": "com.example.farmingapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "762944608597-ffntmivr4oopq28jt97c42h5dphv9b7r.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAkAN8m_wnnfjFEeKq5j55MwnwvrNSC0ro"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "762944608597-ffntmivr4oopq28jt97c42h5dphv9b7r.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:762944608597:android:480aea4df6c2b1461ab7dc",
+        "android_client_info": {
+          "package_name": "com.suyogshejal.shetmitra"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "762944608597-ffntmivr4oopq28jt97c42h5dphv9b7r.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAkAN8m_wnnfjFEeKq5j55MwnwvrNSC0ro"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "762944608597-ffntmivr4oopq28jt97c42h5dphv9b7r.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

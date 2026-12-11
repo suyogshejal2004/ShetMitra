@@ -186,4 +186,107 @@
     <string name="responsive_form_title">अ‍ॅडॅप्टिव्ह फॉर्म</string>
     <string name="responsive_dialog_title">रिस्पॉन्सिव्ह डायलॉग</string>
     <string name="responsive_dialog_body">टॅबलेट आणि डेस्कटॉप स्क्रीनवर डायलॉगची रुंदी आपोआप जुळवून घेतली जाते.</string>
+
+    <!-- Splash, Onboarding & Authentication -->
+    <string name="app_tagline">स्मार्ट कुटुंब शेत आणि कृषी-व्यवसाय साथी</string>
+    <string name="splash_restoring_session">तुमचे सत्र तपासत आहे…</string>
+    <string name="splash_restore_failed">सत्र पुनर्स्थापित होऊ शकले नाही. कृपया पुन्हा प्रयत्न करा किंवा ऑफलाइन पुढे जा.</string>
+    <string name="onboarding_skip">वगळा</string>
+    <string name="onboarding_next">पुढे जा</string>
+    <string name="onboarding_get_started">सुरू करा</string>
+    <string name="onboarding_1_title">शेतीची कामे व्यवस्थापित करा</string>
+    <string name="onboarding_1_desc">पीक, डेअरी आणि पशुपालन व्यवहार एकाच सुटसुटीत ठिकाणी नोंदवा.</string>
+    <string name="onboarding_2_title">खर्च आणि उत्पन्न तपासा</string>
+    <string name="onboarding_2_desc">दैनिक विक्री, चारा, मजुरी आणि शेत हिशोब स्पष्ट सारांशासह ठेवा.</string>
+    <string name="onboarding_3_title">ऑफलाइन-फर्स्ट आणि विश्वासार्ह</string>
+    <string name="onboarding_3_desc">शेतात इंटरनेट नसतानाही सहज काम करा आणि तुमच्या नोंदी सुरक्षित ठेवा.</string>
+
+    <string name="auth_login_title">पुन्हा स्वागत आहे</string>
+    <string name="auth_login_subtitle">तुमच्या शेत कार्यक्षेत्रात प्रवेश करण्यासाठी साइन इन करा</string>
+    <string name="auth_email_label">ईमेल पत्ता</string>
+    <string name="auth_email_placeholder">you@example.com</string>
+    <string name="auth_password_label">पासवर्ड</string>
+    <string name="auth_forgot_password">पासवर्ड विसरलात?</string>
+    <string name="auth_sign_in">साइन इन करा</string>
+    <string name="auth_or_divider">किंवा</string>
+    <string name="auth_continue_google">Google सह पुढे जा</string>
+    <string name="auth_continue_guest">अतिथी म्हणून पुढे जा</string>
+    <string name="auth_offline_guest_cta">ऑफलाइन अतिथी म्हणून पुढे जा</string>
+    <string name="auth_no_account">शेतकरीमित्रवर नवीन आहात?</string>
+    <string name="auth_create_account_cta">खाते तयार करा</string>
+
+    <string name="auth_signup_title">खाते तयार करा</string>
+    <string name="auth_signup_subtitle">तुमच्या शेत नोंदी सुरक्षितपणे व्यवस्थापित करणे सुरू करा</string>
+    <string name="auth_full_name_label">पूर्ण नाव</string>
+    <string name="auth_full_name_placeholder">तुमचे पूर्ण नाव लिहा</string>
+    <string name="auth_confirm_password_label">पासवर्डची पुष्टी करा</string>
+    <string name="auth_terms_acknowledgement">मी सेवा अटी आणि गोपनीयता धोरणाशी सहमत आहे</string>
+    <string name="auth_terms_required_error">कृपया पुढे जाण्यासाठी अटी आणि गोपनीयता धोरण स्वीकारा</string>
+    <string name="auth_have_account">आधीच खाते आहे?</string>
+    <string name="auth_sign_in_cta">साइन इन करा</string>
+
+    <string name="auth_forgot_title">पासवर्ड रीसेट करा</string>
+    <string name="auth_forgot_subtitle">तुमचा ईमेल पत्ता लिहा; खाते असल्यास आम्ही रीसेट लिंक पाठवू.</string>
+    <string name="auth_send_reset_link">रीसेट लिंक पाठवा</string>
+    <string name="auth_reset_sent_title">तुमचा इनबॉक्स तपासा</string>
+    <string name="auth_reset_sent_body">%1$s साठी खाते नोंदणीकृत असल्यास, पासवर्ड रीसेट लिंक पाठवली आहे.</string>
+    <string name="auth_resend_reset">ईमेल पुन्हा पाठवा</string>
+    <string name="auth_resend_cooldown">%1$d सेकंदात पुन्हा पाठवा</string>
+    <string name="auth_back_to_login">साइन इनकडे परत जा</string>
+
+    <string name="auth_verify_title">तुमचा ईमेल सत्यापित करा</string>
+    <string name="auth_verify_subtitle">आम्ही %1$s वर सत्यापन लिंक पाठवली आहे. पुढे जाण्यासाठी सत्यापित करा.</string>
+    <string name="auth_verify_check">मी सत्यापित केले आहे</string>
+    <string name="auth_verify_resend">सत्यापन ईमेल पुन्हा पाठवा</string>
+    <string name="auth_verify_resent_notice">सत्यापन ईमेल पाठवला.</string>
+
+    <string name="auth_account_title">खाते आणि सुरक्षा</string>
+    <string name="auth_guest_badge">अतिथी मोड</string>
+    <string name="auth_signed_in_badge">सत्यापित खाते</string>
+    <string name="auth_upgrade_guest_title">तुमचे अतिथी खाते जतन करा</string>
+    <string name="auth_upgrade_guest_body">तुमचा शेत आयडी आणि नोंदी सुरक्षित ठेवण्यासाठी ईमेल किंवा Google खाते लिंक करा.</string>
+    <string name="auth_link_email">ईमेल आणि पासवर्ड लिंक करा</string>
+    <string name="auth_link_google">Google खाते लिंक करा</string>
+    <string name="auth_change_password">पासवर्ड बदला</string>
+    <string name="auth_current_password">सध्याचा पासवर्ड</string>
+    <string name="auth_new_password">नवीन पासवर्ड</string>
+    <string name="auth_confirm_new_password">नवीन पासवर्डची पुष्टी करा</string>
+    <string name="auth_password_updated">पासवर्ड यशस्वीरित्या अद्यतनित केला.</string>
+    <string name="auth_sign_out">साइन आउट करा</string>
+    <string name="auth_delete_account">खाते हटवा</string>
+    <string name="auth_delete_account_confirm_title">खाते कायमचे हटवायचे का?</string>
+    <string name="auth_delete_account_confirm_body">तुमचे प्रमाणीकरण खाते कायमचे हटवले जाईल. आवश्यक असल्यास सध्याचा पासवर्ड लिहा.</string>
+
+    <!-- Main App & Developer Tools -->
+    <string name="main_home_title">शेतकरीमित्र होम</string>
+    <string name="main_home_welcome">स्वागत आहे, %1$s</string>
+    <string name="main_home_guest_welcome">स्वागत आहे, अतिथी शेतकरी</string>
+    <string name="main_home_local_ready">स्थानिक SQLite संचयन सक्रिय आहे आणि ऑफलाइन शेत नोंदींसाठी तयार आहे.</string>
+    <string name="main_dev_tools_title">डेव्हलपर टूल्स आणि शोकेस</string>
+    <string name="main_open_component_showcase">कंपोनेंट शोकेस उघडा</string>
+    <string name="main_open_responsive_showcase">रिस्पॉन्सिव्ह लेआउट शोकेस उघडा</string>
+
+    <!-- Auth Errors -->
+    <string name="err_auth_invalid_email">कृपया वैध ईमेल पत्ता लिहा.</string>
+    <string name="err_auth_weak_password">पासवर्ड किमान ८ वर्णांचा असावा आणि त्यात एक अक्षर व एक अंक असावा.</string>
+    <string name="err_auth_password_mismatch">पासवर्ड जुळत नाहीत.</string>
+    <string name="err_auth_empty_name">कृपया तुमचे पूर्ण नाव लिहा.</string>
+    <string name="err_auth_empty_password">कृपया तुमचा पासवर्ड लिहा.</string>
+    <string name="err_auth_cancelled">साइन-इन रद्द केले गेले.</string>
+    <string name="err_auth_invalid_credentials">ईमेल किंवा पासवर्ड चुकीचा आहे.</string>
+    <string name="err_auth_user_not_found">या ईमेलसह कोणतेही खाते आढळले नाही.</string>
+    <string name="err_auth_email_in_use">या ईमेलसह आधीच एक खाते आहे.</string>
+    <string name="err_auth_credential_in_use">हे क्रेडेन्शियल आधीच दुसऱ्या खात्याशी जोडलेले आहे.</string>
+    <string name="err_auth_account_collision">वेगळ्या साइन-इन पद्धतीसह खाते आधीच अस्तित्वात आहे.</string>
+    <string name="err_auth_operation_not_allowed">ही साइन-इन पद्धत सध्या बंद आहे.</string>
+    <string name="err_auth_invalid_code">सत्यापन कोड अवैध आहे.</string>
+    <string name="err_auth_expired_code">सत्यापन लिंकची मुदत संपली आहे. कृपया नवीन विनंती करा.</string>
+    <string name="err_auth_reauth_required">सुरक्षेसाठी, कृपया सध्याचा पासवर्ड लिहा किंवा पुन्हा साइन इन करा.</string>
+    <string name="err_auth_session_expired">तुमचे सत्र संपले आहे. कृपया पुन्हा साइन इन करा.</string>
+    <string name="err_auth_too_many_requests">खूप जास्त प्रयत्न झाले आहेत. कृपया थोडा वेळ थांबा आणि पुन्हा प्रयत्न करा.</string>
+    <string name="err_auth_network">नेटवर्क उपलब्ध नाही. तुमचे कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.</string>
+    <string name="err_auth_google_failed">Google साइन-इन पूर्ण होऊ शकले नाही. कृपया पुन्हा प्रयत्न करा.</string>
+    <string name="err_auth_linking_failed">हे खाते लिंक करता आले नाही. कृपया पुन्हा प्रयत्न करा.</string>
+    <string name="err_auth_config">या बिल्डसाठी प्रमाणीकरण कॉन्फिगर केलेले नाही.</string>
+    <string name="err_auth_unexpected">प्रमाणीकरणादरम्यान काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा.</string>
 </resources>
