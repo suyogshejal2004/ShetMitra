@@ -46,9 +46,11 @@ import com.suyogshejal.shetmitra.features.farm.ui.FarmHomeBody
 import com.suyogshejal.shetmitra.features.farm.ui.FarmListScreen
 import com.suyogshejal.shetmitra.features.farm.ui.FarmUiEvent
 import com.suyogshejal.shetmitra.features.farm.ui.FarmViewModel
+import com.suyogshejal.shetmitra.features.farm.ui.FawarniNondvaScreen
 import com.suyogshejal.shetmitra.features.farm.ui.FertilizerPreviewScreen
 import com.suyogshejal.shetmitra.features.farm.ui.KhatNondvaScreen
 import com.suyogshejal.shetmitra.features.farm.ui.SeasonComparisonScreen
+import com.suyogshejal.shetmitra.features.farm.ui.SprayPreviewScreen
 import com.suyogshejal.shetmitra.localization.AppLocaleProvider
 import org.jetbrains.compose.resources.stringResource
 import shetmitra.shared.generated.resources.Res
@@ -90,6 +92,7 @@ fun App(
                 }
                 var selectedHomeTab by remember { mutableStateOf("farms") }
                 var previewFertilizerSessionId by remember { mutableStateOf<String?>(null) }
+                var previewSpraySessionId by remember { mutableStateOf<String?>(null) }
 
                 PlatformBackHandler(
                     enabled = when (uiState.route) {
@@ -106,6 +109,10 @@ fun App(
                         AppRoute.MAIN_APP -> selectedHomeTab = "farms"
                         AppRoute.FERTILIZER_ENTRY -> {
                             farmViewModel.onEvent(FarmUiEvent.SetEditingFertilizerSession(null))
+                            authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                        }
+                        AppRoute.SPRAY_ENTRY -> {
+                            farmViewModel.onEvent(FarmUiEvent.SetEditingSpraySession(null))
                             authViewModel.onEvent(AuthUiEvent.NavigateBack)
                         }
                         else -> authViewModel.onEvent(AuthUiEvent.NavigateBack)
@@ -243,6 +250,14 @@ fun App(
                                 farmViewModel.onEvent(FarmUiEvent.SetEditingFertilizerSession(session))
                                 authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FERTILIZER_ENTRY))
                             },
+                            onOpenSprayPreview = { session ->
+                                previewSpraySessionId = session.id
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.SPRAY_PREVIEW))
+                            },
+                            onOpenSprayEntry = { session ->
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingSpraySession(session))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.SPRAY_ENTRY))
+                            },
                             onOpenComparison = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.SEASON_COMPARISON)) },
                             onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
                         )
@@ -267,6 +282,30 @@ fun App(
                             onEvent = farmViewModel::onEvent,
                             onDone = {
                                 farmViewModel.onEvent(FarmUiEvent.SetEditingFertilizerSession(null))
+                                authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                            },
+                        )
+                        AppRoute.SPRAY_PREVIEW -> SprayPreviewScreen(
+                            uiState = farmUiState,
+                            sessionId = previewSpraySessionId,
+                            language = activeLanguage,
+                            onEdit = { session ->
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingSpraySession(session))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.SPRAY_ENTRY))
+                            },
+                            onDelete = { sessionId ->
+                                farmViewModel.onEvent(FarmUiEvent.DeleteSpraySession(sessionId))
+                            },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
+                        )
+                        AppRoute.SPRAY_ENTRY -> FawarniNondvaScreen(
+                            uiState = farmUiState,
+                            initialSession = farmUiState.editingSpraySession,
+                            effects = farmViewModel.effects,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onDone = {
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingSpraySession(null))
                                 authViewModel.onEvent(AuthUiEvent.NavigateBack)
                             },
                         )

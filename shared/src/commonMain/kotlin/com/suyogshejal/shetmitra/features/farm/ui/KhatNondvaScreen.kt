@@ -163,10 +163,15 @@ fun KhatNondvaScreen(
         }
     }
 
-    val drafts = remember(initialSession?.id) {
+    val drafts = remember(initialSession?.id, initialSession?.updatedAtEpochMs) {
         mutableStateListOf<KhatProductDraft>().apply {
             if (initialSession != null && initialSession.products.isNotEmpty()) {
-                initialSession.products.forEach { p ->
+                initialSession.products.forEachIndexed { idx, p ->
+                    val fallbackCost = if (idx == 0 && initialSession.products.size == 1 && p.productCost == null) {
+                        initialSession.productCostTotal
+                    } else {
+                        p.productCost
+                    }
                     add(
                         KhatProductDraft(
                             name = p.productName,
@@ -175,7 +180,7 @@ fun KhatNondvaScreen(
                             unit = p.quantityUnit,
                             bagWeightKg = formatEditableNumber(p.bagWeightKg ?: FertilizerQuantityCalculator.DEFAULT_BAG_WEIGHT_KG),
                             customUnitLabel = p.customUnitLabel,
-                            cost = p.productCost?.let(::formatEditableNumber).orEmpty(),
+                            cost = fallbackCost?.let(::formatEditableNumber).orEmpty(),
                             photoUri = p.photoUri,
                         ),
                     )
@@ -186,26 +191,28 @@ fun KhatNondvaScreen(
         }
     }
 
-    var dateMillis by remember(initialSession) {
+    var dateMillis by remember(initialSession?.id, initialSession?.updatedAtEpochMs) {
         mutableLongStateOf(initialSession?.appliedAtEpochMs ?: Clock.System.now().toEpochMilliseconds())
     }
-    var areaText by remember(initialSession, est) {
+    var areaText by remember(initialSession?.id, initialSession?.updatedAtEpochMs, est?.id) {
         mutableStateOf(formatEditableNumber(initialSession?.appliedArea ?: est?.cultivationArea ?: 1.0))
     }
-    var areaUnit by remember(initialSession, est) {
+    var areaUnit by remember(initialSession?.id, initialSession?.updatedAtEpochMs, est?.id) {
         mutableStateOf(initialSession?.areaUnit ?: est?.areaUnit ?: AreaUnit.ACRE)
     }
-    var method by remember(initialSession) {
+    var method by remember(initialSession?.id, initialSession?.updatedAtEpochMs) {
         mutableStateOf(initialSession?.applicationMethod ?: ApplicationMethod.SOIL)
     }
-    var labourCostText by remember(initialSession) {
+    var labourCostText by remember(initialSession?.id, initialSession?.updatedAtEpochMs) {
         mutableStateOf(initialSession?.labourCost?.let(::formatEditableNumber).orEmpty())
     }
-    var otherCostText by remember(initialSession) {
+    var otherCostText by remember(initialSession?.id, initialSession?.updatedAtEpochMs) {
         mutableStateOf(initialSession?.otherCost?.let(::formatEditableNumber).orEmpty())
     }
-    var notes by remember(initialSession) { mutableStateOf(initialSession?.notes.orEmpty()) }
-    val sessionPhotoUris = remember(initialSession) {
+    var notes by remember(initialSession?.id, initialSession?.updatedAtEpochMs) {
+        mutableStateOf(initialSession?.notes.orEmpty())
+    }
+    val sessionPhotoUris = remember(initialSession?.id, initialSession?.updatedAtEpochMs) {
         mutableStateListOf<String>().apply {
             initialSession?.photoUris?.take(MAX_APPLICATION_PHOTOS)?.let(::addAll)
         }

@@ -25,6 +25,8 @@ enum class AppRoute {
     CROP_WORKSPACE,
     FERTILIZER_PREVIEW,
     FERTILIZER_ENTRY,
+    SPRAY_PREVIEW,
+    SPRAY_ENTRY,
     SEASON_COMPARISON,
     COMPONENT_SHOWCASE,
     RESPONSIVE_SHOWCASE,
@@ -198,6 +200,8 @@ class AuthViewModel(
                     AppRoute.FORGOT_PASSWORD -> AppRoute.LOGIN
                     AppRoute.FERTILIZER_PREVIEW -> AppRoute.CROP_WORKSPACE
                     AppRoute.FERTILIZER_ENTRY,
+                    AppRoute.SPRAY_PREVIEW,
+                    AppRoute.SPRAY_ENTRY,
                     AppRoute.SEASON_COMPARISON -> AppRoute.CROP_WORKSPACE
                     AppRoute.ADD_CROP_WIZARD,
                     AppRoute.FARM_LIST,

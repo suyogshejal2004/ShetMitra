@@ -67,37 +67,56 @@ fun AppDatePickerField(
     }
 
     if (open) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = initialSelectedMillis)
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                PrimaryButton(
-                    text = stringResource(Res.string.action_ok),
-                    onClick = {
-                        state.selectedDateMillis?.let(onDateSelected)
-                        open = false
-                    },
-                )
+        AppDatePickerDialog(
+            initialSelectedMillis = initialSelectedMillis,
+            title = label,
+            onDateSelected = {
+                onDateSelected(it)
+                open = false
             },
-            dismissButton = {
-                TextButton(
-                    text = stringResource(Res.string.action_cancel),
-                    onClick = { open = false },
-                )
-            },
-        ) {
-            DatePicker(
-                state = state,
-                title = {
-                    Text(
-                        text = label,
-                        style = AppTheme.typography.label,
-                        color = AppTheme.colors.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
-                    )
+            onDismiss = { open = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppDatePickerDialog(
+    initialSelectedMillis: Long?,
+    title: String = stringResource(Res.string.action_select_date),
+    onDateSelected: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = initialSelectedMillis)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            PrimaryButton(
+                text = stringResource(Res.string.action_ok),
+                onClick = {
+                    state.selectedDateMillis?.let(onDateSelected)
+                    onDismiss()
                 },
             )
-        }
+        },
+        dismissButton = {
+            TextButton(
+                text = stringResource(Res.string.action_cancel),
+                onClick = onDismiss,
+            )
+        },
+    ) {
+        DatePicker(
+            state = state,
+            title = {
+                Text(
+                    text = title,
+                    style = AppTheme.typography.label,
+                    color = AppTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
+                )
+            },
+        )
     }
 }
 

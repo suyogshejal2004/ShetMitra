@@ -59,6 +59,7 @@ data class FarmUiState(
     val wizardSavedEstablishmentId: String? = null,
     val farmSetupSkipped: Boolean = false,
     val editingFertilizerSession: FertilizerSession? = null,
+    val editingSpraySession: SpraySession? = null,
 ) {
     val selectedFarm: Farm? get() = farms.firstOrNull { it.id == selectedFarmId }
     val selectedEstablishment: CropEstablishment? get() = establishments.firstOrNull { it.id == selectedEstablishmentId }
@@ -192,6 +193,7 @@ sealed interface FarmUiEvent {
     ) : FarmUiEvent
     data class DeleteObservation(val observationId: String) : FarmUiEvent
     data class SetEditingFertilizerSession(val session: FertilizerSession?) : FarmUiEvent
+    data class SetEditingSpraySession(val session: SpraySession?) : FarmUiEvent
 }
 
 sealed interface FarmUiEffect {
@@ -252,6 +254,7 @@ class FarmViewModel(
             is FarmUiEvent.SaveObservation -> saveObservation(event)
             is FarmUiEvent.DeleteObservation -> deleteObservation(event.observationId)
             is FarmUiEvent.SetEditingFertilizerSession -> updateState { copy(editingFertilizerSession = event.session) }
+            is FarmUiEvent.SetEditingSpraySession -> updateState { copy(editingSpraySession = event.session) }
         }
     }
 
@@ -764,6 +767,7 @@ class FarmViewModel(
         }
         val prodTotal = event.productCostTotal ?: normalizedProducts.mapNotNull { it.productCost }.takeIf { it.isNotEmpty() }?.sum()
         val total = listOfNotNull(prodTotal, event.labourCost, event.otherCost).takeIf { it.isNotEmpty() }?.sum()
+        val existing = event.existingId?.let { id -> state.value.spraySessions.firstOrNull { it.id == id } }
         val session = SpraySession(
             id = sessionId,
             establishmentId = est.id,
@@ -787,7 +791,7 @@ class FarmViewModel(
             totalExpense = total,
             photoUri = event.photoUri,
             products = normalizedProducts,
-            createdAtEpochMs = now,
+            createdAtEpochMs = existing?.createdAtEpochMs ?: now,
             updatedAtEpochMs = now,
         )
         launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {

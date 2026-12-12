@@ -5,9 +5,9 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -129,6 +133,8 @@ fun CropWorkspaceScreen(
     onEvent: (FarmUiEvent) -> Unit,
     onOpenFertilizerPreview: (FertilizerSession) -> Unit,
     onOpenFertilizerEntry: (FertilizerSession?) -> Unit,
+    onOpenSprayPreview: (SpraySession) -> Unit,
+    onOpenSprayEntry: (SpraySession?) -> Unit,
     onOpenComparison: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -140,8 +146,6 @@ fun CropWorkspaceScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showQuickAddMenu by remember { mutableStateOf(false) }
     var showAddPhotoSheet by remember { mutableStateOf(false) }
-    var editingSpray by remember { mutableStateOf<SpraySession?>(null) }
-    var showSpraySheet by remember { mutableStateOf(false) }
     var editingObservation by remember { mutableStateOf<CropObservation?>(null) }
     var showObservationSheet by remember { mutableStateOf(false) }
     var showOtherExpenseSheet by remember { mutableStateOf(false) }
@@ -216,10 +220,7 @@ fun CropWorkspaceScreen(
                                         when (action) {
                                             QuickAddAction.PROGRESS_PHOTO -> showAddPhotoSheet = true
                                             QuickAddAction.FERTILIZER -> onOpenFertilizerEntry(null)
-                                            QuickAddAction.SPRAY -> {
-                                                editingSpray = null
-                                                showSpraySheet = true
-                                            }
+                                            QuickAddAction.SPRAY -> onOpenSprayEntry(null)
                                             QuickAddAction.OBSERVATION -> {
                                                 editingObservation = null
                                                 showObservationSheet = true
@@ -230,6 +231,8 @@ fun CropWorkspaceScreen(
                                     },
                                     onOpenProgressTab = { selectedTab = 1 },
                                     onOpenSeasonsTab = { selectedTab = 4 },
+                                    onOpenFertilizerPreview = onOpenFertilizerPreview,
+                                    onOpenSprayPreview = onOpenSprayPreview,
                                 )
                                 1 -> ProgressTabContent(
                                     establishment = est,
@@ -243,10 +246,8 @@ fun CropWorkspaceScreen(
                                     language = language,
                                     onPreviewFertilizer = onOpenFertilizerPreview,
                                     onEditFertilizer = { onOpenFertilizerEntry(it) },
-                                    onEditSpray = {
-                                        editingSpray = it
-                                        showSpraySheet = true
-                                    },
+                                    onPreviewSpray = onOpenSprayPreview,
+                                    onEditSpray = { onOpenSprayEntry(it) },
                                     onEditObservation = {
                                         editingObservation = it
                                         showObservationSheet = true
@@ -256,7 +257,11 @@ fun CropWorkspaceScreen(
                                 )
                                 3 -> WorkspaceExpensesTab(
                                     records = uiState.records,
+                                    fertilizerSessions = uiState.fertilizerSessions,
+                                    spraySessions = uiState.spraySessions,
                                     language = language,
+                                    onOpenFertilizerPreview = onOpenFertilizerPreview,
+                                    onOpenSprayPreview = onOpenSprayPreview,
                                     onQuickAdd = { showQuickAddMenu = true },
                                 )
                                 4 -> WorkspaceSeasonsTab(
@@ -284,10 +289,7 @@ fun CropWorkspaceScreen(
                 when (action) {
                     QuickAddAction.PROGRESS_PHOTO -> showAddPhotoSheet = true
                     QuickAddAction.FERTILIZER -> onOpenFertilizerEntry(null)
-                    QuickAddAction.SPRAY -> {
-                        editingSpray = null
-                        showSpraySheet = true
-                    }
+                    QuickAddAction.SPRAY -> onOpenSprayEntry(null)
                     QuickAddAction.OBSERVATION -> {
                         editingObservation = null
                         showObservationSheet = true
@@ -318,23 +320,6 @@ fun CropWorkspaceScreen(
                     )
                 }
                 showAddPhotoSheet = false
-            },
-        )
-    }
-
-    if (showSpraySheet && est != null) {
-        SprayFormSheet(
-            initial = editingSpray,
-            defaultArea = est.cultivationArea,
-            defaultAreaUnit = est.areaUnit,
-            recentProducts = uiState.recentSprayProducts,
-            observations = uiState.observations,
-            language = language,
-            isSubmitting = uiState.isSubmitting,
-            onDismiss = { showSpraySheet = false },
-            onSave = { event ->
-                onEvent(event)
-                showSpraySheet = false
             },
         )
     }
@@ -426,6 +411,8 @@ private fun WorkspaceOverviewTab(
     onQuickAction: (QuickAddAction) -> Unit,
     onOpenProgressTab: () -> Unit,
     onOpenSeasonsTab: () -> Unit,
+    onOpenFertilizerPreview: (FertilizerSession) -> Unit,
+    onOpenSprayPreview: (SpraySession) -> Unit,
 ) {
     val est = uiState.selectedEstablishment ?: return
     val activeCycle = uiState.selectedCycle
@@ -567,22 +554,38 @@ private fun WorkspaceOverviewTab(
     }
 
     // Recent Activities
-    val recentTitles = buildList {
-        uiState.fertilizerSessions.take(2).forEach {
-            add(it.products.joinToString(", ") { p -> p.productName } to formatEpochMillisDate(it.appliedAtEpochMs, language))
+    val recentEntries = buildList<Triple<String, String, (() -> Unit)?>> {
+        uiState.fertilizerSessions.take(2).forEach { fert ->
+            add(
+                Triple(
+                    fert.products.joinToString(", ") { p -> p.productName },
+                    formatEpochMillisDate(fert.appliedAtEpochMs, language),
+                ) { onOpenFertilizerPreview(fert) },
+            )
         }
-        uiState.spraySessions.take(2).forEach {
-            add(it.products.joinToString(", ") { p -> p.productName } to formatEpochMillisDate(it.appliedAtEpochMs, language))
+        uiState.spraySessions.take(2).forEach { spray ->
+            add(
+                Triple(
+                    spray.products.joinToString(", ") { p -> p.productName },
+                    formatEpochMillisDate(spray.appliedAtEpochMs, language),
+                ) { onOpenSprayPreview(spray) },
+            )
         }
-        uiState.observations.take(2).forEach {
-            add(it.title to formatEpochMillisDate(it.observedAtEpochMs, language))
+        uiState.observations.take(2).forEach { obs ->
+            add(
+                Triple(
+                    obs.title,
+                    formatEpochMillisDate(obs.observedAtEpochMs, language),
+                    null,
+                ),
+            )
         }
     }.take(3)
 
-    if (recentTitles.isNotEmpty()) {
+    if (recentEntries.isNotEmpty()) {
         SectionContainer(title = stringResource(Res.string.workspace_recent_activities)) {
-            recentTitles.forEach { (title, dateStr) ->
-                ListItemCard(title = title, subtitle = dateStr)
+            recentEntries.forEach { (title, dateStr, onTap) ->
+                ListItemCard(title = title, subtitle = dateStr, onClick = onTap)
             }
         }
     }
@@ -594,6 +597,7 @@ private fun WorkspaceActivitiesTab(
     language: AppLanguage,
     onPreviewFertilizer: (FertilizerSession) -> Unit,
     onEditFertilizer: (FertilizerSession) -> Unit,
+    onPreviewSpray: (SpraySession) -> Unit,
     onEditSpray: (SpraySession) -> Unit,
     onEditObservation: (CropObservation) -> Unit,
     onEvent: (FarmUiEvent) -> Unit,
@@ -632,102 +636,32 @@ private fun WorkspaceActivitiesTab(
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.animateContentSize()) {
             if (showFert) {
+            if (showFert) {
                 uiState.fertilizerSessions.forEach { session ->
-                    OutlinedCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPreviewFertilizer(session) },
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                StatusBadge(text = stringResource(Res.string.rec_type_fertilizer), tone = StatusTone.SUCCESS)
-                                Text(
-                                    text = formatEpochMillisDate(session.appliedAtEpochMs, language),
-                                    style = AppTheme.typography.caption,
-                                    color = AppTheme.colors.onSurfaceVariant,
-                                )
-                            }
-                            session.products.forEach { prod ->
-                                val qtyText = if (prod.quantityUnit == FertilizerQuantityUnit.BAG) {
-                                    "${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()} × ${LocaleFormatter.formatDecimal(prod.bagWeightKg ?: FertilizerQuantityCalculator.DEFAULT_BAG_WEIGHT_KG, 0, language)} kg"
-                                } else {
-                                    "${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()}"
-                                }
-                                Text(
-                                    text = "${prod.productName} • $qtyText",
-                                    style = AppTheme.typography.title,
-                                    color = AppTheme.colors.onSurface,
-                                )
-                            }
-                            val meta = listOfNotNull(
-                                session.applicationMethod.localizedLabel(),
-                                "${LocaleFormatter.formatDecimal(session.appliedArea, 2, language)} ${session.areaUnit.localizedLabel()}",
-                                session.totalExpense?.let { LocaleFormatter.formatCurrency(it, "INR", language) },
-                            ).joinToString(" • ")
-                            Text(text = meta, style = AppTheme.typography.body, color = AppTheme.colors.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                                TextButton(
-                                    text = stringResource(Res.string.fert_view_details),
-                                    onClick = { onPreviewFertilizer(session) },
-                                )
-                                TextButton(text = stringResource(Res.string.wizard_edit), onClick = { onEditFertilizer(session) })
-                                TextButton(
-                                    text = stringResource(Res.string.action_delete),
-                                    onClick = {
-                                        deleteTarget = session.id to { onEvent(FarmUiEvent.DeleteFertilizerSession(session.id)) }
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    FertilizerRecordCard(
+                        session = session,
+                        language = language,
+                        onPreview = { onPreviewFertilizer(session) },
+                        onEdit = { onEditFertilizer(session) },
+                        onDelete = {
+                            deleteTarget = session.id to { onEvent(FarmUiEvent.DeleteFertilizerSession(session.id)) }
+                        },
+                    )
                 }
+            }
             }
 
             if (showSpray) {
                 uiState.spraySessions.forEach { session ->
-                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                StatusBadge(text = stringResource(Res.string.rec_type_spray), tone = StatusTone.WARNING)
-                                Text(
-                                    text = formatEpochMillisDate(session.appliedAtEpochMs, language),
-                                    style = AppTheme.typography.caption,
-                                    color = AppTheme.colors.onSurfaceVariant,
-                                )
-                            }
-                            session.products.forEach { prod ->
-                                Text(
-                                    text = "${prod.productName} • ${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()}",
-                                    style = AppTheme.typography.title,
-                                    color = AppTheme.colors.onSurface,
-                                )
-                            }
-                            val meta = listOfNotNull(
-                                session.purpose.localizedLabel(),
-                                session.targetName.takeIf { it.isNotBlank() },
-                                session.waterVolumeLiters?.let { "${LocaleFormatter.formatDecimal(it, 0, language)} L" },
-                                session.totalExpense?.let { LocaleFormatter.formatCurrency(it, "INR", language) },
-                            ).joinToString(" • ")
-                            Text(text = meta, style = AppTheme.typography.body, color = AppTheme.colors.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                                TextButton(text = stringResource(Res.string.wizard_edit), onClick = { onEditSpray(session) })
-                                TextButton(
-                                    text = stringResource(Res.string.action_delete),
-                                    onClick = {
-                                        deleteTarget = session.id to { onEvent(FarmUiEvent.DeleteSpraySession(session.id)) }
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    SprayRecordCard(
+                        session = session,
+                        language = language,
+                        onPreview = { onPreviewSpray(session) },
+                        onEdit = { onEditSpray(session) },
+                        onDelete = {
+                            deleteTarget = session.id to { onEvent(FarmUiEvent.DeleteSpraySession(session.id)) }
+                        },
+                    )
                 }
             }
 
@@ -787,9 +721,299 @@ private fun WorkspaceActivitiesTab(
 }
 
 @Composable
+private fun FertilizerRecordCard(
+    session: FertilizerSession,
+    language: AppLanguage,
+    onPreview: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val typography = AppTheme.typography
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onPreview),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatusBadge(text = stringResource(Res.string.rec_type_fertilizer), tone = StatusTone.SUCCESS)
+                    Text(
+                        text = formatEpochMillisDate(session.appliedAtEpochMs, language),
+                        style = typography.caption,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        AppGlyph(kind = AppGlyphKind.MORE_VERT, size = 18.dp)
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = colors.surface,
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.fert_view_details), style = typography.body, color = colors.onSurface) },
+                            onClick = {
+                                menuExpanded = false
+                                onPreview()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.wizard_edit), style = typography.body, color = colors.onSurface) },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.action_delete), style = typography.body, color = colors.error) },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                session.products.forEach { prod ->
+                    val qtyText = when (prod.quantityUnit) {
+                        FertilizerQuantityUnit.BAG -> {
+                            val bagWeight = prod.bagWeightKg ?: FertilizerQuantityCalculator.DEFAULT_BAG_WEIGHT_KG
+                            "${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()} × ${LocaleFormatter.formatDecimal(bagWeight, 0, language)} kg"
+                        }
+                        FertilizerQuantityUnit.OTHER -> {
+                            "${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.customUnitLabel.ifBlank { prod.quantityUnit.localizedLabel() }}"
+                        }
+                        else -> "${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()}"
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = prod.productName,
+                            style = typography.title,
+                            color = colors.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = qtyText,
+                            style = typography.label,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            val allPhotos = (session.photoUris + session.products.mapNotNull { it.photoUri }).distinct()
+            if (allPhotos.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
+                    allPhotos.take(3).forEach { path ->
+                        LocalCropPhoto(
+                            localFilePath = path,
+                            contentDescription = null,
+                            modifier = Modifier.size(40.dp).clip(AppTheme.shapes.smallControl),
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colors.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${session.applicationMethod.localizedLabel()} • ${LocaleFormatter.formatDecimal(session.appliedArea, 2, language)} ${session.areaUnit.localizedLabel()}",
+                    style = typography.caption,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                session.totalExpense?.let { expense ->
+                    Text(
+                        text = LocaleFormatter.formatCurrency(expense, "INR", language),
+                        style = typography.title,
+                        color = colors.primary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SprayRecordCard(
+    session: SpraySession,
+    language: AppLanguage,
+    onPreview: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val typography = AppTheme.typography
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onPreview),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatusBadge(text = stringResource(Res.string.rec_type_spray), tone = StatusTone.WARNING)
+                    Text(
+                        text = formatEpochMillisDate(session.appliedAtEpochMs, language),
+                        style = typography.caption,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        AppGlyph(kind = AppGlyphKind.MORE_VERT, size = 18.dp)
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = colors.surface,
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.fert_view_details), style = typography.body, color = colors.onSurface) },
+                            onClick = {
+                                menuExpanded = false
+                                onPreview()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.wizard_edit), style = typography.body, color = colors.onSurface) },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.action_delete), style = typography.body, color = colors.error) },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                session.products.forEach { prod ->
+                    val qtyText = "${LocaleFormatter.formatDecimal(prod.quantity, 1, language)} ${prod.quantityUnit.localizedLabel()}"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = prod.productName,
+                            style = typography.title,
+                            color = colors.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = qtyText,
+                            style = typography.label,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            val allPhotos = session.photoUris
+            if (allPhotos.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
+                    allPhotos.take(3).forEach { path ->
+                        LocalCropPhoto(
+                            localFilePath = path,
+                            contentDescription = null,
+                            modifier = Modifier.size(40.dp).clip(AppTheme.shapes.smallControl),
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colors.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val meta = listOfNotNull(
+                    "${LocaleFormatter.formatDecimal(session.appliedArea, 2, language)} ${session.areaUnit.localizedLabel()}",
+                    session.waterVolumeLiters?.let { "${LocaleFormatter.formatDecimal(it, 0, language)} L" },
+                    session.targetName.takeIf { it.isNotBlank() },
+                ).joinToString(" • ")
+                Text(
+                    text = meta,
+                    style = typography.caption,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                session.totalExpense?.let { expense ->
+                    Text(
+                        text = LocaleFormatter.formatCurrency(expense, "INR", language),
+                        style = typography.title,
+                        color = colors.primary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun WorkspaceExpensesTab(
     records: List<FarmRecord>,
+    fertilizerSessions: List<FertilizerSession>,
+    spraySessions: List<SpraySession>,
     language: AppLanguage,
+    onOpenFertilizerPreview: (FertilizerSession) -> Unit,
+    onOpenSprayPreview: (SpraySession) -> Unit,
     onQuickAdd: () -> Unit,
 ) {
     val expenseRecords = records.filter { it.amount != null }
@@ -810,9 +1034,19 @@ private fun WorkspaceExpensesTab(
         )
     } else {
         expenseRecords.forEach { rec ->
+            val onTap: (() -> Unit)? = when {
+                rec.recordType == FarmRecordType.FERTILIZER && rec.sourceSessionId != null -> {
+                    fertilizerSessions.firstOrNull { it.id == rec.sourceSessionId }?.let { s -> { onOpenFertilizerPreview(s) } }
+                }
+                rec.recordType == FarmRecordType.SPRAY && rec.sourceSessionId != null -> {
+                    spraySessions.firstOrNull { it.id == rec.sourceSessionId }?.let { s -> { onOpenSprayPreview(s) } }
+                }
+                else -> null
+            }
             ListItemCard(
                 title = rec.title,
                 subtitle = "${rec.recordType.localizedLabel()} • ${formatEpochMillisDate(rec.occurredAtEpochMs, language)}",
+                onClick = onTap,
                 trailing = {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(

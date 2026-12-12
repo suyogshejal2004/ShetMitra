@@ -38,6 +38,7 @@ enum class AppGlyphKind {
     SETTINGS,
     CAMERA,
     GALLERY,
+    MORE_VERT,
 }
 
 @Composable
@@ -179,6 +180,12 @@ fun AppGlyph(
                 drawLine(tint, Offset(w * 0.22f, h * 0.72f), Offset(w * 0.44f, h * 0.52f), stroke, StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.44f, h * 0.52f), Offset(w * 0.6f, h * 0.64f), stroke, StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.6f, h * 0.64f), Offset(w * 0.78f, h * 0.46f), stroke, StrokeCap.Round)
+            }
+            AppGlyphKind.MORE_VERT -> {
+                val r = (w * 0.075f).coerceAtLeast(2f)
+                drawCircle(tint, radius = r, center = Offset(w * 0.5f, h * 0.24f))
+                drawCircle(tint, radius = r, center = Offset(w * 0.5f, h * 0.5f))
+                drawCircle(tint, radius = r, center = Offset(w * 0.5f, h * 0.76f))
             }
         }
     }

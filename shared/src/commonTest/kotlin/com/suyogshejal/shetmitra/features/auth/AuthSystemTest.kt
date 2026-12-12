@@ -310,6 +310,15 @@ class AuthSystemTest {
         vm.onEvent(AuthUiEvent.NavigateBack)
         assertEquals(AppRoute.MAIN_APP, vm.state.value.route)
         assertEquals(emptyList<AppRoute>(), vm.state.value.backStack)
+
+        vm.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE))
+        vm.onEvent(AuthUiEvent.Navigate(AppRoute.SPRAY_PREVIEW))
+        vm.onEvent(AuthUiEvent.Navigate(AppRoute.SPRAY_ENTRY))
+        assertEquals(AppRoute.SPRAY_ENTRY, vm.state.value.route)
+        vm.onEvent(AuthUiEvent.NavigateBack)
+        assertEquals(AppRoute.SPRAY_PREVIEW, vm.state.value.route)
+        vm.onEvent(AuthUiEvent.NavigateBack)
+        assertEquals(AppRoute.CROP_WORKSPACE, vm.state.value.route)
         Unit
     }
 }

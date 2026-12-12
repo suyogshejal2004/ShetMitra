@@ -28,6 +28,8 @@ import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
+import com.suyogshejal.shetmitra.features.farm.domain.SprayDosageBasis
+import com.suyogshejal.shetmitra.features.farm.domain.SprayDosageCalculator
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerCatalog
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerProductEntry
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityCalculator
@@ -437,5 +439,58 @@ class FarmSystemTest {
         assertEquals(0.5, FertilizerQuantityCalculator.toMassKg(500.0, FertilizerQuantityUnit.GRAM))
         assertNull(FertilizerQuantityCalculator.toMassKg(0.0, FertilizerQuantityUnit.KG))
         assertTrue(FertilizerCatalog.items.any { it.englishName.contains("Urea") })
+    }
+
+    @Test
+    fun sprayDosageCalculatorComputesPerTankPerLiterAndPerAcre() {
+        val perTank = SprayDosageCalculator.calculate(
+            basis = SprayDosageBasis.PER_TANK,
+            dosageValue = 30.0,
+            dosageUnit = SprayProductUnit.ML,
+            waterLiters = 0.0,
+            tankCapacityLiters = 15.0,
+            tankCount = 4,
+            sprayArea = 2.0,
+            unitLabel = "ml",
+            waterWord = "water",
+            tankWord = "tank",
+            areaWord = "acre",
+        )
+        assertTrue(perTank.isValid)
+        assertEquals(120.0, perTank.productQty)
+        assertEquals(60.0, perTank.waterLiters)
+
+        val perLiter = SprayDosageCalculator.calculate(
+            basis = SprayDosageBasis.PER_LITER,
+            dosageValue = 2.5,
+            dosageUnit = SprayProductUnit.GRAM,
+            waterLiters = 100.0,
+            tankCapacityLiters = 15.0,
+            tankCount = 4,
+            sprayArea = 2.0,
+            unitLabel = "g",
+            waterWord = "water",
+            tankWord = "tank",
+            areaWord = "acre",
+        )
+        assertTrue(perLiter.isValid)
+        assertEquals(250.0, perLiter.productQty)
+        assertEquals(100.0, perLiter.waterLiters)
+
+        val perAcre = SprayDosageCalculator.calculate(
+            basis = SprayDosageBasis.PER_ACRE,
+            dosageValue = 500.0,
+            dosageUnit = SprayProductUnit.ML,
+            waterLiters = 0.0,
+            tankCapacityLiters = 15.0,
+            tankCount = 4,
+            sprayArea = 2.5,
+            unitLabel = "ml",
+            waterWord = "water",
+            tankWord = "tank",
+            areaWord = "acre",
+        )
+        assertTrue(perAcre.isValid)
+        assertEquals(1250.0, perAcre.productQty)
     }
 }
