@@ -135,12 +135,6 @@ fun QuickAddMenuSheet(
                 onClick = { onSelect(QuickAddAction.SPRAY) },
             )
             ActionCard(
-                title = stringResource(Res.string.obs_add_title),
-                subtitle = "",
-                leadingIcon = { AppGlyph(kind = AppGlyphKind.EYE) },
-                onClick = { onSelect(QuickAddAction.OBSERVATION) },
-            )
-            ActionCard(
                 title = stringResource(Res.string.rec_type_irrigation),
                 subtitle = "",
                 leadingIcon = { AppGlyph(kind = AppGlyphKind.CLOCK) },

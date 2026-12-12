@@ -1,10 +1,16 @@
 package com.suyogshejal.shetmitra.features.farm.ui
 
 import androidx.compose.runtime.Composable
+import com.suyogshejal.shetmitra.core.design.components.icons.AppGlyphKind
 import com.suyogshejal.shetmitra.features.farm.domain.ApplicationMethod
 import com.suyogshejal.shetmitra.features.farm.domain.CropStage
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseCategory
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseSession
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerType
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationDurationUnit
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationMethod
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationSession
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationCategory
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationSeverity
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationStatus
@@ -12,15 +18,38 @@ import com.suyogshejal.shetmitra.features.farm.domain.PhotoCategory
 import com.suyogshejal.shetmitra.features.farm.domain.SprayCategory
 import com.suyogshejal.shetmitra.features.farm.domain.SprayProductUnit
 import com.suyogshejal.shetmitra.features.farm.domain.SprayPurpose
+import com.suyogshejal.shetmitra.features.farm.domain.WaterSource
 import com.suyogshejal.shetmitra.localization.AppLanguage
 import com.suyogshejal.shetmitra.localization.LocaleFormatter
 import org.jetbrains.compose.resources.stringResource
 import shetmitra.shared.generated.resources.Res
+import shetmitra.shared.generated.resources.expense_cat_fuel
+import shetmitra.shared.generated.resources.expense_cat_labour
+import shetmitra.shared.generated.resources.expense_cat_other
+import shetmitra.shared.generated.resources.expense_cat_seeds
+import shetmitra.shared.generated.resources.expense_cat_supplies
+import shetmitra.shared.generated.resources.expense_cat_transport
 import shetmitra.shared.generated.resources.fert_type_bio
 import shetmitra.shared.generated.resources.fert_type_chemical
 import shetmitra.shared.generated.resources.fert_type_micro
 import shetmitra.shared.generated.resources.fert_type_organic
 import shetmitra.shared.generated.resources.fert_type_other
+import shetmitra.shared.generated.resources.irrigation_method_aadvi
+import shetmitra.shared.generated.resources.irrigation_method_drip
+import shetmitra.shared.generated.resources.irrigation_method_favara
+import shetmitra.shared.generated.resources.irrigation_method_flood_furrow
+import shetmitra.shared.generated.resources.irrigation_method_other
+import shetmitra.shared.generated.resources.irrigation_method_raingun
+import shetmitra.shared.generated.resources.irrigation_method_sprinkler
+import shetmitra.shared.generated.resources.irrigation_source_borewell
+import shetmitra.shared.generated.resources.irrigation_source_canal
+import shetmitra.shared.generated.resources.irrigation_source_farm_pond
+import shetmitra.shared.generated.resources.irrigation_source_other
+import shetmitra.shared.generated.resources.irrigation_source_river
+import shetmitra.shared.generated.resources.irrigation_source_stream
+import shetmitra.shared.generated.resources.irrigation_source_well
+import shetmitra.shared.generated.resources.irrigation_unit_hours
+import shetmitra.shared.generated.resources.irrigation_unit_minutes
 import shetmitra.shared.generated.resources.method_drip
 import shetmitra.shared.generated.resources.method_foliar
 import shetmitra.shared.generated.resources.method_other
@@ -182,6 +211,65 @@ fun ObservationStatus.localizedLabel(): String = when (this) {
     ObservationStatus.MONITORING -> stringResource(Res.string.obs_status_monitoring)
     ObservationStatus.RESOLVED -> stringResource(Res.string.obs_status_resolved)
 }
+
+@Composable
+fun IrrigationMethod.localizedLabel(): String = when (this) {
+    IrrigationMethod.DRIP -> stringResource(Res.string.irrigation_method_drip)
+    IrrigationMethod.SPRINKLER -> stringResource(Res.string.irrigation_method_sprinkler)
+    IrrigationMethod.FAVARA -> stringResource(Res.string.irrigation_method_favara)
+    IrrigationMethod.RAINGUN -> stringResource(Res.string.irrigation_method_raingun)
+    IrrigationMethod.AADVI -> stringResource(Res.string.irrigation_method_aadvi)
+    IrrigationMethod.FLOOD_FURROW -> stringResource(Res.string.irrigation_method_flood_furrow)
+    IrrigationMethod.OTHER -> stringResource(Res.string.irrigation_method_other)
+}
+
+@Composable
+fun WaterSource.localizedLabel(): String = when (this) {
+    WaterSource.WELL -> stringResource(Res.string.irrigation_source_well)
+    WaterSource.BOREWELL -> stringResource(Res.string.irrigation_source_borewell)
+    WaterSource.RIVER -> stringResource(Res.string.irrigation_source_river)
+    WaterSource.STREAM -> stringResource(Res.string.irrigation_source_stream)
+    WaterSource.CANAL -> stringResource(Res.string.irrigation_source_canal)
+    WaterSource.FARM_POND -> stringResource(Res.string.irrigation_source_farm_pond)
+    WaterSource.OTHER -> stringResource(Res.string.irrigation_source_other)
+}
+
+@Composable
+fun IrrigationDurationUnit.localizedLabel(): String = when (this) {
+    IrrigationDurationUnit.HOURS -> stringResource(Res.string.irrigation_unit_hours)
+    IrrigationDurationUnit.MINUTES -> stringResource(Res.string.irrigation_unit_minutes)
+}
+
+@Composable
+fun IrrigationSession.resolvedMethodLabel(): String =
+    if (method == IrrigationMethod.OTHER && customMethod.isNotBlank()) customMethod else method.localizedLabel()
+
+@Composable
+fun IrrigationSession.resolvedSourceLabel(): String =
+    if (waterSource == WaterSource.OTHER && customWaterSource.isNotBlank()) customWaterSource else waterSource.localizedLabel()
+
+@Composable
+fun ExpenseCategory.localizedLabel(): String = when (this) {
+    ExpenseCategory.LABOUR -> stringResource(Res.string.expense_cat_labour)
+    ExpenseCategory.FUEL -> stringResource(Res.string.expense_cat_fuel)
+    ExpenseCategory.SUPPLIES -> stringResource(Res.string.expense_cat_supplies)
+    ExpenseCategory.TRANSPORT -> stringResource(Res.string.expense_cat_transport)
+    ExpenseCategory.SEEDS -> stringResource(Res.string.expense_cat_seeds)
+    ExpenseCategory.OTHER -> stringResource(Res.string.expense_cat_other)
+}
+
+fun ExpenseCategory.glyphKind(): AppGlyphKind = when (this) {
+    ExpenseCategory.LABOUR -> AppGlyphKind.LABOUR
+    ExpenseCategory.FUEL -> AppGlyphKind.FUEL
+    ExpenseCategory.SUPPLIES -> AppGlyphKind.SUPPLIES
+    ExpenseCategory.TRANSPORT -> AppGlyphKind.TRANSPORT
+    ExpenseCategory.SEEDS -> AppGlyphKind.SEEDS
+    ExpenseCategory.OTHER -> AppGlyphKind.RECORDS
+}
+
+@Composable
+fun ExpenseSession.resolvedCategoryLabel(): String =
+    if (category == ExpenseCategory.OTHER && customCategory.isNotBlank()) customCategory else category.localizedLabel()
 
 fun formatEpochMillisDate(epochMillis: Long, language: AppLanguage): String {
     val z = kotlin.math.floor(epochMillis.toDouble() / 86_400_000.0).toLong() + 719468L

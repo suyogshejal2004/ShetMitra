@@ -39,6 +39,11 @@ enum class AppGlyphKind {
     CAMERA,
     GALLERY,
     MORE_VERT,
+    LABOUR,
+    FUEL,
+    SUPPLIES,
+    TRANSPORT,
+    SEEDS,
 }
 
 @Composable
@@ -186,6 +191,39 @@ fun AppGlyph(
                 drawCircle(tint, radius = r, center = Offset(w * 0.5f, h * 0.24f))
                 drawCircle(tint, radius = r, center = Offset(w * 0.5f, h * 0.5f))
                 drawCircle(tint, radius = r, center = Offset(w * 0.5f, h * 0.76f))
+            }
+            AppGlyphKind.LABOUR -> {
+                drawCircle(tint, radius = w * 0.16f, center = Offset(w * 0.5f, h * 0.3f), style = Stroke(stroke))
+                drawArc(
+                    tint,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.2f, h * 0.56f),
+                    size = Size(w * 0.6f, h * 0.44f),
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+            AppGlyphKind.FUEL -> {
+                drawRoundRect(tint, topLeft = Offset(w * 0.2f, h * 0.22f), size = Size(w * 0.46f, h * 0.62f), cornerRadius = CornerRadius(w * 0.08f), style = Stroke(stroke))
+                drawLine(tint, Offset(w * 0.3f, h * 0.42f), Offset(w * 0.56f, h * 0.42f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.66f, h * 0.36f), Offset(w * 0.8f, h * 0.48f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.8f, h * 0.48f), Offset(w * 0.8f, h * 0.76f), stroke, StrokeCap.Round)
+            }
+            AppGlyphKind.SUPPLIES -> {
+                drawRoundRect(tint, topLeft = Offset(w * 0.16f, h * 0.3f), size = Size(w * 0.68f, h * 0.54f), cornerRadius = CornerRadius(w * 0.08f), style = Stroke(stroke))
+                drawLine(tint, Offset(w * 0.16f, h * 0.48f), Offset(w * 0.84f, h * 0.48f), stroke)
+                drawLine(tint, Offset(w * 0.36f, h * 0.18f), Offset(w * 0.64f, h * 0.18f), stroke, StrokeCap.Round)
+            }
+            AppGlyphKind.TRANSPORT -> {
+                drawRoundRect(tint, topLeft = Offset(w * 0.14f, h * 0.28f), size = Size(w * 0.52f, h * 0.38f), cornerRadius = CornerRadius(w * 0.06f), style = Stroke(stroke))
+                drawRoundRect(tint, topLeft = Offset(w * 0.66f, h * 0.38f), size = Size(w * 0.2f, h * 0.28f), cornerRadius = CornerRadius(w * 0.04f), style = Stroke(stroke))
+                drawCircle(tint, radius = w * 0.09f, center = Offset(w * 0.32f, h * 0.74f), style = Stroke(stroke))
+                drawCircle(tint, radius = w * 0.09f, center = Offset(w * 0.72f, h * 0.74f), style = Stroke(stroke))
+            }
+            AppGlyphKind.SEEDS -> {
+                drawOval(tint, topLeft = Offset(w * 0.28f, h * 0.18f), size = Size(w * 0.44f, h * 0.64f), style = Stroke(stroke))
+                drawLine(tint, Offset(w * 0.5f, h * 0.28f), Offset(w * 0.5f, h * 0.72f), stroke, StrokeCap.Round)
             }
         }
     }

@@ -13,6 +13,8 @@ import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseCategory
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseSession
 import com.suyogshejal.shetmitra.features.farm.domain.Farm
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
@@ -20,6 +22,9 @@ import com.suyogshejal.shetmitra.features.farm.domain.FertilizerProductEntry
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerType
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationDurationUnit
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationMethod
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationSession
 import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
 import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationCategory
@@ -32,6 +37,7 @@ import com.suyogshejal.shetmitra.features.farm.domain.SprayProductEntry
 import com.suyogshejal.shetmitra.features.farm.domain.SprayProductUnit
 import com.suyogshejal.shetmitra.features.farm.domain.SprayPurpose
 import com.suyogshejal.shetmitra.features.farm.domain.SpraySession
+import com.suyogshejal.shetmitra.features.farm.domain.WaterSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +56,8 @@ class SqliteFarmStore(
     private val fertTick = MutableStateFlow(0L)
     private val sprayTick = MutableStateFlow(0L)
     private val obsTick = MutableStateFlow(0L)
+    private val irrigationTick = MutableStateFlow(0L)
+    private val expenseTick = MutableStateFlow(0L)
 
     override fun observeFarms(includeArchived: Boolean): Flow<List<Farm>> =
         farmsTick.mapLatest {
@@ -693,6 +701,144 @@ class SqliteFarmStore(
         obsTick.value++
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeIrrigationSessions(cycleId: String): Flow<List<IrrigationSession>> =
+        irrigationTick.mapLatest {
+            engine.withConnection { conn -> queryIrrigationSessions(conn, cycleId) }
+        }
+
+    override suspend fun upsertIrrigationSession(session: IrrigationSession): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare(
+            """
+            INSERT INTO irrigation_sessions(
+                id, establishment_id, cycle_id, plot_id, irrigated_at_epoch_ms,
+                method, custom_method, water_source, custom_water_source,
+                duration_value, duration_unit, irrigated_area, area_unit,
+                expense, notes, photo_uri, created_at_epoch_ms, updated_at_epoch_ms
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                irrigated_at_epoch_ms = excluded.irrigated_at_epoch_ms,
+                method = excluded.method,
+                custom_method = excluded.custom_method,
+                water_source = excluded.water_source,
+                custom_water_source = excluded.custom_water_source,
+                duration_value = excluded.duration_value,
+                duration_unit = excluded.duration_unit,
+                irrigated_area = excluded.irrigated_area,
+                area_unit = excluded.area_unit,
+                expense = excluded.expense,
+                notes = excluded.notes,
+                photo_uri = excluded.photo_uri,
+                updated_at_epoch_ms = excluded.updated_at_epoch_ms,
+                version = version + 1,
+                sync_state = 'PENDING_UPDATE'
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, session.id)
+            stmt.bindText(2, session.establishmentId)
+            stmt.bindText(3, session.cycleId)
+            stmt.bindText(4, session.plotId)
+            stmt.bindLong(5, session.irrigatedAtEpochMs)
+            stmt.bindText(6, session.method.name)
+            stmt.bindText(7, session.customMethod)
+            stmt.bindText(8, session.waterSource.name)
+            stmt.bindText(9, session.customWaterSource)
+            stmt.bindDouble(10, session.durationValue)
+            stmt.bindText(11, session.durationUnit.name)
+            stmt.bindDouble(12, session.irrigatedArea)
+            stmt.bindText(13, session.areaUnit.name)
+            stmt.bindNullableDouble(14, session.expense)
+            stmt.bindText(15, session.notes)
+            stmt.bindNullableText(16, session.photoUri)
+            stmt.bindLong(17, session.createdAtEpochMs)
+            stmt.bindLong(18, session.updatedAtEpochMs)
+            stmt.step()
+        }
+        irrigationTick.value++
+    }
+
+    override suspend fun deleteIrrigationSession(sessionId: String): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare("DELETE FROM irrigation_sessions WHERE id = ?").use { stmt ->
+            stmt.bindText(1, sessionId)
+            stmt.step()
+        }
+        irrigationTick.value++
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeExpenseSessionsByFarm(farmId: String): Flow<List<ExpenseSession>> =
+        expenseTick.mapLatest {
+            engine.withConnection { conn ->
+                queryExpenseSessions(
+                    conn = conn,
+                    whereClause = "WHERE farm_id = ?",
+                    arg = farmId,
+                )
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeExpenseSessionsByCycle(cycleId: String): Flow<List<ExpenseSession>> =
+        expenseTick.mapLatest {
+            engine.withConnection { conn ->
+                queryExpenseSessions(
+                    conn = conn,
+                    whereClause = "WHERE cycle_id = ?",
+                    arg = cycleId,
+                )
+            }
+        }
+
+    override suspend fun upsertExpenseSession(session: ExpenseSession): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare(
+            """
+            INSERT INTO expense_sessions(
+                id, farm_id, establishment_id, cycle_id, plot_id, occurred_at_epoch_ms,
+                category, custom_category, amount, notes, photo_uri,
+                created_at_epoch_ms, updated_at_epoch_ms
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                farm_id = excluded.farm_id,
+                establishment_id = excluded.establishment_id,
+                cycle_id = excluded.cycle_id,
+                plot_id = excluded.plot_id,
+                occurred_at_epoch_ms = excluded.occurred_at_epoch_ms,
+                category = excluded.category,
+                custom_category = excluded.custom_category,
+                amount = excluded.amount,
+                notes = excluded.notes,
+                photo_uri = excluded.photo_uri,
+                updated_at_epoch_ms = excluded.updated_at_epoch_ms,
+                version = version + 1,
+                sync_state = 'PENDING_UPDATE'
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, session.id)
+            stmt.bindText(2, session.farmId)
+            stmt.bindNullableText(3, session.establishmentId)
+            stmt.bindNullableText(4, session.cycleId)
+            stmt.bindNullableText(5, session.plotId)
+            stmt.bindLong(6, session.occurredAtEpochMs)
+            stmt.bindText(7, session.category.name)
+            stmt.bindText(8, session.customCategory)
+            stmt.bindDouble(9, session.amount)
+            stmt.bindText(10, session.notes)
+            stmt.bindNullableText(11, session.photoUri)
+            stmt.bindLong(12, session.createdAtEpochMs)
+            stmt.bindLong(13, session.updatedAtEpochMs)
+            stmt.step()
+        }
+        expenseTick.value++
+    }
+
+    override suspend fun deleteExpenseSession(sessionId: String): AppResult<Unit> = engine.runDb { conn ->
+        conn.prepare("DELETE FROM expense_sessions WHERE id = ?").use { stmt ->
+            stmt.bindText(1, sessionId)
+            stmt.step()
+        }
+        expenseTick.value++
+    }
+
     private fun queryFarms(conn: SQLiteConnection, includeArchived: Boolean): List<Farm> {
         val list = mutableListOf<Farm>()
         val where = if (includeArchived) "" else "WHERE is_archived = 0"
@@ -1031,6 +1177,80 @@ class SqliteFarmStore(
                     description = stmt.getText(7),
                     severity = if (stmt.isNull(8)) null else ObservationSeverity.valueOf(stmt.getText(8)),
                     status = ObservationStatus.valueOf(stmt.getText(9)),
+                    photoUri = if (stmt.isNull(10)) null else stmt.getText(10),
+                    createdAtEpochMs = stmt.getLong(11),
+                    updatedAtEpochMs = stmt.getLong(12),
+                )
+            }
+        }
+        return list
+    }
+
+    private fun queryIrrigationSessions(conn: SQLiteConnection, cycleId: String): List<IrrigationSession> {
+        val list = mutableListOf<IrrigationSession>()
+        conn.prepare(
+            """
+            SELECT id, establishment_id, cycle_id, plot_id, irrigated_at_epoch_ms,
+                   method, custom_method, water_source, custom_water_source,
+                   duration_value, duration_unit, irrigated_area, area_unit,
+                   expense, notes, photo_uri, created_at_epoch_ms, updated_at_epoch_ms
+            FROM irrigation_sessions WHERE cycle_id = ? ORDER BY irrigated_at_epoch_ms DESC
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, cycleId)
+            while (stmt.step()) {
+                list += IrrigationSession(
+                    id = stmt.getText(0),
+                    establishmentId = stmt.getText(1),
+                    cycleId = stmt.getText(2),
+                    plotId = stmt.getText(3),
+                    irrigatedAtEpochMs = stmt.getLong(4),
+                    method = IrrigationMethod.valueOf(stmt.getText(5)),
+                    customMethod = stmt.getText(6),
+                    waterSource = WaterSource.valueOf(stmt.getText(7)),
+                    customWaterSource = stmt.getText(8),
+                    durationValue = stmt.getDouble(9),
+                    durationUnit = IrrigationDurationUnit.valueOf(stmt.getText(10)),
+                    irrigatedArea = stmt.getDouble(11),
+                    areaUnit = AreaUnit.valueOf(stmt.getText(12)),
+                    expense = if (stmt.isNull(13)) null else stmt.getDouble(13),
+                    notes = stmt.getText(14),
+                    photoUri = if (stmt.isNull(15)) null else stmt.getText(15),
+                    createdAtEpochMs = stmt.getLong(16),
+                    updatedAtEpochMs = stmt.getLong(17),
+                )
+            }
+        }
+        return list
+    }
+
+    private fun queryExpenseSessions(
+        conn: SQLiteConnection,
+        whereClause: String,
+        arg: String,
+    ): List<ExpenseSession> {
+        val list = mutableListOf<ExpenseSession>()
+        conn.prepare(
+            """
+            SELECT id, farm_id, establishment_id, cycle_id, plot_id, occurred_at_epoch_ms,
+                   category, custom_category, amount, notes, photo_uri,
+                   created_at_epoch_ms, updated_at_epoch_ms
+            FROM expense_sessions $whereClause ORDER BY occurred_at_epoch_ms DESC
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.bindText(1, arg)
+            while (stmt.step()) {
+                list += ExpenseSession(
+                    id = stmt.getText(0),
+                    farmId = stmt.getText(1),
+                    establishmentId = if (stmt.isNull(2)) null else stmt.getText(2),
+                    cycleId = if (stmt.isNull(3)) null else stmt.getText(3),
+                    plotId = if (stmt.isNull(4)) null else stmt.getText(4),
+                    occurredAtEpochMs = stmt.getLong(5),
+                    category = ExpenseCategory.valueOf(stmt.getText(6)),
+                    customCategory = stmt.getText(7),
+                    amount = stmt.getDouble(8),
+                    notes = stmt.getText(9),
                     photoUri = if (stmt.isNull(10)) null else stmt.getText(10),
                     createdAtEpochMs = stmt.getLong(11),
                     updatedAtEpochMs = stmt.getLong(12),

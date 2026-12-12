@@ -286,9 +286,78 @@ val FARM_MIGRATION_4_TO_5: SchemaMigration = SqlSchemaMigration(
     ),
 )
 
+val FARM_MIGRATION_5_TO_6: SchemaMigration = SqlSchemaMigration(
+    fromVersion = 5,
+    toVersion = 6,
+    statements = listOf(
+        """
+        CREATE TABLE IF NOT EXISTS irrigation_sessions (
+            id TEXT PRIMARY KEY NOT NULL,
+            establishment_id TEXT NOT NULL,
+            cycle_id TEXT NOT NULL,
+            plot_id TEXT NOT NULL,
+            irrigated_at_epoch_ms INTEGER NOT NULL,
+            method TEXT NOT NULL,
+            custom_method TEXT NOT NULL DEFAULT '',
+            water_source TEXT NOT NULL,
+            custom_water_source TEXT NOT NULL DEFAULT '',
+            duration_value REAL NOT NULL,
+            duration_unit TEXT NOT NULL,
+            irrigated_area REAL NOT NULL,
+            area_unit TEXT NOT NULL,
+            expense REAL,
+            notes TEXT NOT NULL DEFAULT '',
+            photo_uri TEXT,
+            created_at_epoch_ms INTEGER NOT NULL,
+            updated_at_epoch_ms INTEGER NOT NULL,
+            sync_state TEXT NOT NULL DEFAULT 'PENDING_CREATE',
+            version INTEGER NOT NULL DEFAULT 1,
+            FOREIGN KEY(establishment_id) REFERENCES crop_establishments(id) ON DELETE RESTRICT,
+            FOREIGN KEY(cycle_id) REFERENCES production_cycles(id) ON DELETE RESTRICT,
+            FOREIGN KEY(plot_id) REFERENCES land_plots(id) ON DELETE RESTRICT
+        );
+        """.trimIndent(),
+        "CREATE INDEX IF NOT EXISTS idx_irrigation_cycle_date ON irrigation_sessions(cycle_id, irrigated_at_epoch_ms);",
+    ),
+)
+
+val FARM_MIGRATION_6_TO_7: SchemaMigration = SqlSchemaMigration(
+    fromVersion = 6,
+    toVersion = 7,
+    statements = listOf(
+        """
+        CREATE TABLE IF NOT EXISTS expense_sessions (
+            id TEXT PRIMARY KEY NOT NULL,
+            farm_id TEXT NOT NULL,
+            establishment_id TEXT,
+            cycle_id TEXT,
+            plot_id TEXT,
+            occurred_at_epoch_ms INTEGER NOT NULL,
+            category TEXT NOT NULL,
+            custom_category TEXT NOT NULL DEFAULT '',
+            amount REAL NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            photo_uri TEXT,
+            created_at_epoch_ms INTEGER NOT NULL,
+            updated_at_epoch_ms INTEGER NOT NULL,
+            sync_state TEXT NOT NULL DEFAULT 'PENDING_CREATE',
+            version INTEGER NOT NULL DEFAULT 1,
+            FOREIGN KEY(farm_id) REFERENCES farms(id) ON DELETE RESTRICT,
+            FOREIGN KEY(establishment_id) REFERENCES crop_establishments(id) ON DELETE RESTRICT,
+            FOREIGN KEY(cycle_id) REFERENCES production_cycles(id) ON DELETE RESTRICT,
+            FOREIGN KEY(plot_id) REFERENCES land_plots(id) ON DELETE RESTRICT
+        );
+        """.trimIndent(),
+        "CREATE INDEX IF NOT EXISTS idx_expense_farm_date ON expense_sessions(farm_id, occurred_at_epoch_ms);",
+        "CREATE INDEX IF NOT EXISTS idx_expense_cycle_date ON expense_sessions(cycle_id, occurred_at_epoch_ms);",
+    ),
+)
+
 val DEFAULT_DATABASE_MIGRATIONS: List<SchemaMigration> = listOf(
     FARM_MIGRATION_1_TO_2,
     FARM_MIGRATION_2_TO_3,
     FARM_MIGRATION_3_TO_4,
     FARM_MIGRATION_4_TO_5,
+    FARM_MIGRATION_5_TO_6,
+    FARM_MIGRATION_6_TO_7,
 )

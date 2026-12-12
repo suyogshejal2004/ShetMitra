@@ -6,9 +6,11 @@ import com.suyogshejal.shetmitra.features.farm.domain.CropObservation
 import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseSession
 import com.suyogshejal.shetmitra.features.farm.domain.Farm
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationSession
 import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
 import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
 import com.suyogshejal.shetmitra.features.farm.domain.SpraySession
@@ -66,6 +68,15 @@ interface FarmStore {
     fun observeObservations(cycleId: String): Flow<List<CropObservation>>
     suspend fun upsertObservation(observation: CropObservation): AppResult<Unit>
     suspend fun deleteObservation(observationId: String): AppResult<Unit>
+
+    fun observeIrrigationSessions(cycleId: String): Flow<List<IrrigationSession>>
+    suspend fun upsertIrrigationSession(session: IrrigationSession): AppResult<Unit>
+    suspend fun deleteIrrigationSession(sessionId: String): AppResult<Unit>
+
+    fun observeExpenseSessionsByFarm(farmId: String): Flow<List<ExpenseSession>>
+    fun observeExpenseSessionsByCycle(cycleId: String): Flow<List<ExpenseSession>>
+    suspend fun upsertExpenseSession(session: ExpenseSession): AppResult<Unit>
+    suspend fun deleteExpenseSession(sessionId: String): AppResult<Unit>
 }
 
 class InMemoryFarmStore : FarmStore {
@@ -79,6 +90,8 @@ class InMemoryFarmStore : FarmStore {
     private val fertilizers = MutableStateFlow<List<FertilizerSession>>(emptyList())
     private val sprays = MutableStateFlow<List<SpraySession>>(emptyList())
     private val observations = MutableStateFlow<List<CropObservation>>(emptyList())
+    private val irrigations = MutableStateFlow<List<IrrigationSession>>(emptyList())
+    private val expenses = MutableStateFlow<List<ExpenseSession>>(emptyList())
 
     override fun observeFarms(includeArchived: Boolean): Flow<List<Farm>> =
         farms.map { list ->
@@ -246,6 +259,35 @@ class InMemoryFarmStore : FarmStore {
 
     override suspend fun deleteObservation(observationId: String): AppResult<Unit> = mutex.withLock {
         observations.value = observations.value.filterNot { it.id == observationId }
+        AppResult.Success(Unit)
+    }
+
+    override fun observeIrrigationSessions(cycleId: String): Flow<List<IrrigationSession>> =
+        irrigations.map { list -> list.filter { it.cycleId == cycleId }.sortedByDescending { it.irrigatedAtEpochMs } }
+
+    override suspend fun upsertIrrigationSession(session: IrrigationSession): AppResult<Unit> = mutex.withLock {
+        irrigations.value = irrigations.value.filterNot { it.id == session.id } + session
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun deleteIrrigationSession(sessionId: String): AppResult<Unit> = mutex.withLock {
+        irrigations.value = irrigations.value.filterNot { it.id == sessionId }
+        AppResult.Success(Unit)
+    }
+
+    override fun observeExpenseSessionsByFarm(farmId: String): Flow<List<ExpenseSession>> =
+        expenses.map { list -> list.filter { it.farmId == farmId }.sortedByDescending { it.occurredAtEpochMs } }
+
+    override fun observeExpenseSessionsByCycle(cycleId: String): Flow<List<ExpenseSession>> =
+        expenses.map { list -> list.filter { it.cycleId == cycleId }.sortedByDescending { it.occurredAtEpochMs } }
+
+    override suspend fun upsertExpenseSession(session: ExpenseSession): AppResult<Unit> = mutex.withLock {
+        expenses.value = expenses.value.filterNot { it.id == session.id } + session
+        AppResult.Success(Unit)
+    }
+
+    override suspend fun deleteExpenseSession(sessionId: String): AppResult<Unit> = mutex.withLock {
+        expenses.value = expenses.value.filterNot { it.id == sessionId }
         AppResult.Success(Unit)
     }
 }

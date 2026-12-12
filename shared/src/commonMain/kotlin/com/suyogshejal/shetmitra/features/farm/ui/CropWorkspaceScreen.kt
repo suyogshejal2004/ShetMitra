@@ -68,11 +68,13 @@ import com.suyogshejal.shetmitra.features.farm.domain.CropObservation
 import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
 import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseSession
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityCalculator
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationSession
 import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
 import com.suyogshejal.shetmitra.features.farm.domain.SeasonComparisonEngine
 import com.suyogshejal.shetmitra.features.farm.domain.SpraySession
@@ -135,6 +137,10 @@ fun CropWorkspaceScreen(
     onOpenFertilizerEntry: (FertilizerSession?) -> Unit,
     onOpenSprayPreview: (SpraySession) -> Unit,
     onOpenSprayEntry: (SpraySession?) -> Unit,
+    onOpenIrrigationPreview: (IrrigationSession) -> Unit,
+    onOpenIrrigationEntry: (IrrigationSession?) -> Unit,
+    onOpenExpensePreview: (ExpenseSession) -> Unit,
+    onOpenExpenseEntry: (ExpenseSession?) -> Unit,
     onOpenComparison: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -148,8 +154,6 @@ fun CropWorkspaceScreen(
     var showAddPhotoSheet by remember { mutableStateOf(false) }
     var editingObservation by remember { mutableStateOf<CropObservation?>(null) }
     var showObservationSheet by remember { mutableStateOf(false) }
-    var showOtherExpenseSheet by remember { mutableStateOf(false) }
-    var showIrrigationInfo by remember { mutableStateOf(false) }
     var showNextCycleDialog by remember { mutableStateOf(false) }
 
     val tabs = listOf(
@@ -225,14 +229,15 @@ fun CropWorkspaceScreen(
                                                 editingObservation = null
                                                 showObservationSheet = true
                                             }
-                                            QuickAddAction.IRRIGATION -> showIrrigationInfo = true
-                                            QuickAddAction.OTHER_EXPENSE -> showOtherExpenseSheet = true
+                                            QuickAddAction.IRRIGATION -> onOpenIrrigationEntry(null)
+                                            QuickAddAction.OTHER_EXPENSE -> onOpenExpenseEntry(null)
                                         }
                                     },
                                     onOpenProgressTab = { selectedTab = 1 },
                                     onOpenSeasonsTab = { selectedTab = 4 },
                                     onOpenFertilizerPreview = onOpenFertilizerPreview,
                                     onOpenSprayPreview = onOpenSprayPreview,
+                                    onOpenIrrigationPreview = onOpenIrrigationPreview,
                                 )
                                 1 -> ProgressTabContent(
                                     establishment = est,
@@ -248,6 +253,8 @@ fun CropWorkspaceScreen(
                                     onEditFertilizer = { onOpenFertilizerEntry(it) },
                                     onPreviewSpray = onOpenSprayPreview,
                                     onEditSpray = { onOpenSprayEntry(it) },
+                                    onPreviewIrrigation = onOpenIrrigationPreview,
+                                    onEditIrrigation = { onOpenIrrigationEntry(it) },
                                     onEditObservation = {
                                         editingObservation = it
                                         showObservationSheet = true
@@ -259,9 +266,16 @@ fun CropWorkspaceScreen(
                                     records = uiState.records,
                                     fertilizerSessions = uiState.fertilizerSessions,
                                     spraySessions = uiState.spraySessions,
+                                    irrigationSessions = uiState.irrigationSessions,
+                                    expenseSessions = uiState.expenseSessions,
+                                    currencyCode = uiState.currencyCode,
                                     language = language,
                                     onOpenFertilizerPreview = onOpenFertilizerPreview,
                                     onOpenSprayPreview = onOpenSprayPreview,
+                                    onOpenIrrigationPreview = onOpenIrrigationPreview,
+                                    onOpenExpensePreview = onOpenExpensePreview,
+                                    onEditExpense = { onOpenExpenseEntry(it) },
+                                    onDeleteExpense = { sessionId -> onEvent(FarmUiEvent.DeleteExpenseSession(sessionId)) },
                                     onQuickAdd = { showQuickAddMenu = true },
                                 )
                                 4 -> WorkspaceSeasonsTab(
@@ -294,8 +308,8 @@ fun CropWorkspaceScreen(
                         editingObservation = null
                         showObservationSheet = true
                     }
-                    QuickAddAction.IRRIGATION -> showIrrigationInfo = true
-                    QuickAddAction.OTHER_EXPENSE -> showOtherExpenseSheet = true
+                    QuickAddAction.IRRIGATION -> onOpenIrrigationEntry(null)
+                    QuickAddAction.OTHER_EXPENSE -> onOpenExpenseEntry(null)
                 }
             },
         )
@@ -334,32 +348,6 @@ fun CropWorkspaceScreen(
                 onEvent(event)
                 showObservationSheet = false
             },
-        )
-    }
-
-    if (showOtherExpenseSheet) {
-        OtherExpenseSheet(
-            isSubmitting = uiState.isSubmitting,
-            onDismiss = { showOtherExpenseSheet = false },
-            onSave = { title, amount, notes ->
-                onEvent(
-                    FarmUiEvent.AddRecord(
-                        recordType = FarmRecordType.EXPENSE,
-                        title = title,
-                        notes = notes,
-                        amount = amount,
-                    ),
-                )
-                showOtherExpenseSheet = false
-            },
-        )
-    }
-
-    if (showIrrigationInfo) {
-        InformationDialog(
-            title = stringResource(Res.string.rec_type_irrigation),
-            description = stringResource(Res.string.workspace_irrigation_soon),
-            onDismiss = { showIrrigationInfo = false },
         )
     }
 
@@ -413,6 +401,7 @@ private fun WorkspaceOverviewTab(
     onOpenSeasonsTab: () -> Unit,
     onOpenFertilizerPreview: (FertilizerSession) -> Unit,
     onOpenSprayPreview: (SpraySession) -> Unit,
+    onOpenIrrigationPreview: (IrrigationSession) -> Unit,
 ) {
     val est = uiState.selectedEstablishment ?: return
     val activeCycle = uiState.selectedCycle
@@ -486,7 +475,10 @@ private fun WorkspaceOverviewTab(
 
     val totalExpense = uiState.records.mapNotNull { it.amount }.takeIf { it.isNotEmpty() }?.sum()
     val missing = stringResource(Res.string.compare_missing_data)
-    val activitiesCount = uiState.fertilizerSessions.size + uiState.spraySessions.size + uiState.observations.size + uiState.records.count { it.sourceSessionId == null }
+    val activitiesCount = uiState.fertilizerSessions.size +
+        uiState.spraySessions.size +
+        uiState.irrigationSessions.size +
+        uiState.records.count { it.sourceSessionId == null }
 
     AdaptiveGrid(
         items = listOf(0, 1, 2),
@@ -518,7 +510,8 @@ private fun WorkspaceOverviewTab(
         OutlinedButton(text = stringResource(Res.string.photo_add_title), onClick = { onQuickAction(QuickAddAction.PROGRESS_PHOTO) })
         OutlinedButton(text = stringResource(Res.string.rec_type_fertilizer), onClick = { onQuickAction(QuickAddAction.FERTILIZER) })
         OutlinedButton(text = stringResource(Res.string.rec_type_spray), onClick = { onQuickAction(QuickAddAction.SPRAY) })
-        OutlinedButton(text = stringResource(Res.string.obs_add_title), onClick = { onQuickAction(QuickAddAction.OBSERVATION) })
+        OutlinedButton(text = stringResource(Res.string.rec_type_irrigation), onClick = { onQuickAction(QuickAddAction.IRRIGATION) })
+        OutlinedButton(text = stringResource(Res.string.rec_type_expense), onClick = { onQuickAction(QuickAddAction.OTHER_EXPENSE) })
     }
 
     // Latest Progress Photo Preview
@@ -571,13 +564,12 @@ private fun WorkspaceOverviewTab(
                 ) { onOpenSprayPreview(spray) },
             )
         }
-        uiState.observations.take(2).forEach { obs ->
+        uiState.irrigationSessions.take(2).forEach { irr ->
             add(
                 Triple(
-                    obs.title,
-                    formatEpochMillisDate(obs.observedAtEpochMs, language),
-                    null,
-                ),
+                    "${irr.resolvedMethodLabel()} • ${irr.resolvedSourceLabel()}",
+                    formatEpochMillisDate(irr.irrigatedAtEpochMs, language),
+                ) { onOpenIrrigationPreview(irr) },
             )
         }
     }.take(3)
@@ -599,6 +591,8 @@ private fun WorkspaceActivitiesTab(
     onEditFertilizer: (FertilizerSession) -> Unit,
     onPreviewSpray: (SpraySession) -> Unit,
     onEditSpray: (SpraySession) -> Unit,
+    onPreviewIrrigation: (IrrigationSession) -> Unit,
+    onEditIrrigation: (IrrigationSession) -> Unit,
     onEditObservation: (CropObservation) -> Unit,
     onEvent: (FarmUiEvent) -> Unit,
     onQuickAdd: () -> Unit,
@@ -614,16 +608,16 @@ private fun WorkspaceActivitiesTab(
         FilterChip(label = stringResource(Res.string.photo_filter_all), selected = filter == "ALL", onClick = { filter = "ALL" })
         FilterChip(label = stringResource(Res.string.rec_type_fertilizer), selected = filter == "FERT", onClick = { filter = "FERT" })
         FilterChip(label = stringResource(Res.string.rec_type_spray), selected = filter == "SPRAY", onClick = { filter = "SPRAY" })
-        FilterChip(label = stringResource(Res.string.obs_add_title), selected = filter == "OBS", onClick = { filter = "OBS" })
+        FilterChip(label = stringResource(Res.string.rec_type_irrigation), selected = filter == "IRRIGATION", onClick = { filter = "IRRIGATION" })
     }
 
     val showFert = filter == "ALL" || filter == "FERT"
     val showSpray = filter == "ALL" || filter == "SPRAY"
-    val showObs = filter == "ALL" || filter == "OBS"
+    val showIrrigation = filter == "ALL" || filter == "IRRIGATION"
 
     val hasAny = (showFert && uiState.fertilizerSessions.isNotEmpty()) ||
         (showSpray && uiState.spraySessions.isNotEmpty()) ||
-        (showObs && uiState.observations.isNotEmpty()) ||
+        (showIrrigation && uiState.irrigationSessions.isNotEmpty()) ||
         (filter == "ALL" && uiState.records.any { it.sourceSessionId == null })
 
     if (!hasAny) {
@@ -665,33 +659,18 @@ private fun WorkspaceActivitiesTab(
                 }
             }
 
-            if (showObs) {
-                uiState.observations.forEach { obs ->
-                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                StatusBadge(text = obs.category.localizedLabel(), tone = StatusTone.INFO)
-                                StatusBadge(text = obs.status.localizedLabel(), tone = StatusTone.SUCCESS)
-                            }
-                            Text(text = obs.title, style = AppTheme.typography.title, color = AppTheme.colors.onSurface)
-                            if (obs.description.isNotBlank()) {
-                                Text(text = obs.description, style = AppTheme.typography.body, color = AppTheme.colors.onSurfaceVariant)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                                TextButton(text = stringResource(Res.string.wizard_edit), onClick = { onEditObservation(obs) })
-                                TextButton(
-                                    text = stringResource(Res.string.action_delete),
-                                    onClick = {
-                                        deleteTarget = obs.id to { onEvent(FarmUiEvent.DeleteObservation(obs.id)) }
-                                    },
-                                )
-                            }
-                        }
-                    }
+            if (showIrrigation) {
+                uiState.irrigationSessions.forEach { session ->
+                    IrrigationRecordCard(
+                        session = session,
+                        currencyCode = uiState.currencyCode,
+                        language = language,
+                        onPreview = { onPreviewIrrigation(session) },
+                        onEdit = { onEditIrrigation(session) },
+                        onDelete = {
+                            deleteTarget = session.id to { onEvent(FarmUiEvent.DeleteIrrigationSession(session.id)) }
+                        },
+                    )
                 }
             }
 
@@ -1007,21 +986,135 @@ private fun SprayRecordCard(
 }
 
 @Composable
+private fun IrrigationRecordCard(
+    session: IrrigationSession,
+    currencyCode: String,
+    language: AppLanguage,
+    onPreview: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val typography = AppTheme.typography
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onPreview),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    StatusBadge(text = session.resolvedMethodLabel(), tone = StatusTone.INFO)
+                    Text(
+                        text = formatEpochMillisDate(session.irrigatedAtEpochMs, language),
+                        style = typography.caption,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        AppGlyph(
+                            kind = AppGlyphKind.MORE_VERT,
+                            size = 18.dp,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = colors.surface,
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.fert_view_details), style = typography.body, color = colors.onSurface) },
+                            onClick = {
+                                menuExpanded = false
+                                onPreview()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.wizard_edit), style = typography.body, color = colors.onSurface) },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(Res.string.action_delete), style = typography.body, color = colors.error) },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = session.resolvedSourceLabel(),
+                style = typography.title,
+                color = colors.onSurface,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val durationStr = "${LocaleFormatter.formatDecimal(session.durationValue, 1, language)} ${session.durationUnit.localizedLabel()}"
+                val areaStr = "${LocaleFormatter.formatDecimal(session.irrigatedArea, 2, language)} ${session.areaUnit.localizedLabel()}"
+                Text(
+                    text = "$durationStr • $areaStr",
+                    style = typography.caption,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                session.expense?.let { expense ->
+                    Text(
+                        text = LocaleFormatter.formatCurrency(expense, currencyCode, language),
+                        style = typography.title,
+                        color = colors.primary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun WorkspaceExpensesTab(
     records: List<FarmRecord>,
     fertilizerSessions: List<FertilizerSession>,
     spraySessions: List<SpraySession>,
+    irrigationSessions: List<IrrigationSession>,
+    expenseSessions: List<ExpenseSession>,
+    currencyCode: String,
     language: AppLanguage,
     onOpenFertilizerPreview: (FertilizerSession) -> Unit,
     onOpenSprayPreview: (SpraySession) -> Unit,
+    onOpenIrrigationPreview: (IrrigationSession) -> Unit,
+    onOpenExpensePreview: (ExpenseSession) -> Unit,
+    onEditExpense: (ExpenseSession) -> Unit,
+    onDeleteExpense: (String) -> Unit,
     onQuickAdd: () -> Unit,
 ) {
     val expenseRecords = records.filter { it.amount != null }
     val total = expenseRecords.sumOf { it.amount ?: 0.0 }
+    var deleteExpenseId by remember { mutableStateOf<String?>(null) }
 
     StatisticCard(
         label = stringResource(Res.string.expense_total_cycle),
-        value = LocaleFormatter.formatCurrency(total, "INR", language),
+        value = LocaleFormatter.formatCurrency(total, currencyCode, language),
         modifier = Modifier.fillMaxWidth(),
     )
 
@@ -1034,33 +1127,65 @@ private fun WorkspaceExpensesTab(
         )
     } else {
         expenseRecords.forEach { rec ->
-            val onTap: (() -> Unit)? = when {
-                rec.recordType == FarmRecordType.FERTILIZER && rec.sourceSessionId != null -> {
-                    fertilizerSessions.firstOrNull { it.id == rec.sourceSessionId }?.let { s -> { onOpenFertilizerPreview(s) } }
-                }
-                rec.recordType == FarmRecordType.SPRAY && rec.sourceSessionId != null -> {
-                    spraySessions.firstOrNull { it.id == rec.sourceSessionId }?.let { s -> { onOpenSprayPreview(s) } }
-                }
-                else -> null
+            val linkedExpense = if (rec.recordType == FarmRecordType.EXPENSE && rec.sourceSessionId != null) {
+                expenseSessions.firstOrNull { it.id == rec.sourceSessionId }
+            } else {
+                null
             }
-            ListItemCard(
-                title = rec.title,
-                subtitle = "${rec.recordType.localizedLabel()} • ${formatEpochMillisDate(rec.occurredAtEpochMs, language)}",
-                onClick = onTap,
-                trailing = {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = LocaleFormatter.formatCurrency(rec.amount ?: 0.0, "INR", language),
-                            style = AppTheme.typography.title,
-                            color = AppTheme.colors.primary,
-                        )
-                        if (rec.sourceSessionId != null) {
-                            StatusBadge(text = stringResource(Res.string.expense_linked_badge), tone = StatusTone.INFO)
-                        }
+            if (linkedExpense != null) {
+                ExpenseSessionCard(
+                    session = linkedExpense,
+                    scopeLabel = linkedExpense.resolvedCategoryLabel(),
+                    currencyCode = currencyCode,
+                    language = language,
+                    onPreview = { onOpenExpensePreview(linkedExpense) },
+                    onEdit = { onEditExpense(linkedExpense) },
+                    onDelete = { deleteExpenseId = linkedExpense.id },
+                )
+            } else {
+                val onTap: (() -> Unit)? = when {
+                    rec.recordType == FarmRecordType.FERTILIZER && rec.sourceSessionId != null -> {
+                        fertilizerSessions.firstOrNull { it.id == rec.sourceSessionId }?.let { s -> { onOpenFertilizerPreview(s) } }
                     }
-                },
-            )
+                    rec.recordType == FarmRecordType.SPRAY && rec.sourceSessionId != null -> {
+                        spraySessions.firstOrNull { it.id == rec.sourceSessionId }?.let { s -> { onOpenSprayPreview(s) } }
+                    }
+                    rec.recordType == FarmRecordType.IRRIGATION && rec.sourceSessionId != null -> {
+                        irrigationSessions.firstOrNull { it.id == rec.sourceSessionId }?.let { s -> { onOpenIrrigationPreview(s) } }
+                    }
+                    else -> null
+                }
+                ListItemCard(
+                    title = rec.title,
+                    subtitle = "${rec.recordType.localizedLabel()} • ${formatEpochMillisDate(rec.occurredAtEpochMs, language)}",
+                    onClick = onTap,
+                    trailing = {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = LocaleFormatter.formatCurrency(rec.amount ?: 0.0, currencyCode, language),
+                                style = AppTheme.typography.title,
+                                color = AppTheme.colors.primary,
+                            )
+                            if (rec.sourceSessionId != null) {
+                                StatusBadge(text = stringResource(Res.string.expense_linked_badge), tone = StatusTone.INFO)
+                            }
+                        }
+                    },
+                )
+            }
         }
+    }
+
+    deleteExpenseId?.let { id ->
+        DestructiveConfirmationDialog(
+            title = stringResource(Res.string.delete_session_title),
+            description = stringResource(Res.string.delete_session_desc),
+            onConfirm = {
+                onDeleteExpense(id)
+                deleteExpenseId = null
+            },
+            onDismiss = { deleteExpenseId = null },
+        )
     }
 }
 
@@ -1129,49 +1254,5 @@ private fun WorkspaceSeasonsTab(
             },
             onClick = { onEvent(FarmUiEvent.SelectCycle(cycle.id)) },
         )
-    }
-}
-
-@Composable
-private fun OtherExpenseSheet(
-    isSubmitting: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (title: String, amount: Double, notes: String) -> Unit,
-) {
-    val spacing = AppTheme.spacing
-    var title by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-
-    AppModalBottomSheet(
-        onDismiss = onDismiss,
-        title = stringResource(Res.string.rec_type_expense),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            AppTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = stringResource(Res.string.rec_title_label),
-                required = true,
-            )
-            AppNumberField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                label = stringResource(Res.string.rec_amount_label),
-                required = true,
-            )
-            AppTextArea(
-                value = notes,
-                onValueChange = { notes = it },
-                label = stringResource(Res.string.farm_notes_label),
-            )
-            PrimaryButton(
-                text = stringResource(Res.string.rec_save_cta),
-                onClick = { onSave(title, amountText.toDoubleOrNull() ?: 0.0, notes) },
-                enabled = !isSubmitting && title.isNotBlank() && (amountText.toDoubleOrNull() ?: 0.0) > 0.0,
-                loading = isSubmitting,
-                fullWidth = true,
-            )
-        }
     }
 }

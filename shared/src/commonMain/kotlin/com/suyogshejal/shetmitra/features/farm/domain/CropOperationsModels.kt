@@ -249,3 +249,88 @@ data class CropObservation(
             ?.filter { it.isNotEmpty() }
             .orEmpty()
 }
+
+enum class IrrigationMethod {
+    DRIP,
+    SPRINKLER,
+    FAVARA,
+    RAINGUN,
+    AADVI,
+    FLOOD_FURROW,
+    OTHER,
+}
+
+enum class WaterSource {
+    WELL,
+    BOREWELL,
+    RIVER,
+    STREAM,
+    CANAL,
+    FARM_POND,
+    OTHER,
+}
+
+enum class IrrigationDurationUnit {
+    HOURS,
+    MINUTES,
+}
+
+data class IrrigationSession(
+    val id: String,
+    val establishmentId: String,
+    val cycleId: String,
+    val plotId: String,
+    val irrigatedAtEpochMs: Long,
+    val method: IrrigationMethod,
+    val customMethod: String = "",
+    val waterSource: WaterSource,
+    val customWaterSource: String = "",
+    val durationValue: Double,
+    val durationUnit: IrrigationDurationUnit,
+    val irrigatedArea: Double,
+    val areaUnit: AreaUnit,
+    val expense: Double? = null,
+    val notes: String = "",
+    val photoUri: String? = null,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long,
+) {
+    val photoUris: List<String>
+        get() = photoUri
+            ?.split("\n")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+}
+
+enum class ExpenseCategory {
+    LABOUR,
+    FUEL,
+    SUPPLIES,
+    TRANSPORT,
+    SEEDS,
+    OTHER,
+}
+
+data class ExpenseSession(
+    val id: String,
+    val farmId: String,
+    val establishmentId: String? = null,
+    val cycleId: String? = null,
+    val plotId: String? = null,
+    val occurredAtEpochMs: Long,
+    val category: ExpenseCategory,
+    val customCategory: String = "",
+    val amount: Double,
+    val notes: String = "",
+    val photoUri: String? = null,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long,
+) {
+    val photoUris: List<String>
+        get() = photoUri
+            ?.split("\n")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+}

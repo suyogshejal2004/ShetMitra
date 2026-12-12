@@ -48,6 +48,7 @@ import com.suyogshejal.shetmitra.localization.AppLanguage
 import com.suyogshejal.shetmitra.localization.LocaleFormatter
 import org.jetbrains.compose.resources.stringResource
 import shetmitra.shared.generated.resources.Res
+import shetmitra.shared.generated.resources.expense_history_title
 import shetmitra.shared.generated.resources.farm_area_label
 import shetmitra.shared.generated.resources.farm_location_label
 import shetmitra.shared.generated.resources.farm_name_label
@@ -82,6 +83,7 @@ fun FarmHomeBody(
     onStartAddCrop: () -> Unit,
     onOpenFarmDetail: (String) -> Unit,
     onOpenWorkspace: (String) -> Unit,
+    onOpenExpenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
@@ -188,6 +190,51 @@ fun FarmHomeBody(
                         value = "${LocaleFormatter.formatDecimal(totalPlantedAcres, 1, language)} ${AreaUnit.ACRE.localizedLabel()}",
                         modifier = Modifier.weight(1f),
                     )
+                }
+            }
+
+            if (selectedFarm != null) {
+                val farmExpTotal = uiState.farmExpenseSessions.sumOf { it.amount }
+                Surface(
+                    shape = AppTheme.shapes.card,
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(AppTheme.shapes.card)
+                        .clickable { onOpenExpenses() },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(spacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            AppGlyph(kind = AppGlyphKind.RECORDS, size = 20.dp)
+                            Text(
+                                text = stringResource(Res.string.expense_history_title),
+                                style = typography.title,
+                                color = colors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        ) {
+                            Text(
+                                text = LocaleFormatter.formatCurrency(farmExpTotal, uiState.currencyCode, language),
+                                style = typography.label,
+                                color = colors.primary,
+                            )
+                            AppGlyph(kind = AppGlyphKind.CHEVRON_RIGHT)
+                        }
+                    }
                 }
             }
 

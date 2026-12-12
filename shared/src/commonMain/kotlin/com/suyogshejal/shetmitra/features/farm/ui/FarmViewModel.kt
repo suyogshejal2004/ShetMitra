@@ -15,11 +15,16 @@ import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
 import com.suyogshejal.shetmitra.features.farm.domain.CropStage
 import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseCategory
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseSession
 import com.suyogshejal.shetmitra.features.farm.domain.Farm
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerProductEntry
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationDurationUnit
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationMethod
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationSession
 import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationCategory
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationSeverity
@@ -29,6 +34,7 @@ import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
 import com.suyogshejal.shetmitra.features.farm.domain.SprayProductEntry
 import com.suyogshejal.shetmitra.features.farm.domain.SprayPurpose
 import com.suyogshejal.shetmitra.features.farm.domain.SpraySession
+import com.suyogshejal.shetmitra.features.farm.domain.WaterSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.time.Clock
@@ -47,6 +53,9 @@ data class FarmUiState(
     val progressPhotos: List<CropProgressPhoto> = emptyList(),
     val fertilizerSessions: List<FertilizerSession> = emptyList(),
     val spraySessions: List<SpraySession> = emptyList(),
+    val irrigationSessions: List<IrrigationSession> = emptyList(),
+    val expenseSessions: List<ExpenseSession> = emptyList(),
+    val farmExpenseSessions: List<ExpenseSession> = emptyList(),
     val observations: List<CropObservation> = emptyList(),
     val recentFertilizerProducts: List<String> = emptyList(),
     val recentSprayProducts: List<String> = emptyList(),
@@ -60,6 +69,10 @@ data class FarmUiState(
     val farmSetupSkipped: Boolean = false,
     val editingFertilizerSession: FertilizerSession? = null,
     val editingSpraySession: SpraySession? = null,
+    val editingIrrigationSession: IrrigationSession? = null,
+    val editingExpenseSession: ExpenseSession? = null,
+    val expenseDefaultCropScoped: Boolean = true,
+    val currencyCode: String = "INR",
 ) {
     val selectedFarm: Farm? get() = farms.firstOrNull { it.id == selectedFarmId }
     val selectedEstablishment: CropEstablishment? get() = establishments.firstOrNull { it.id == selectedEstablishmentId }
@@ -194,6 +207,38 @@ sealed interface FarmUiEvent {
     data class DeleteObservation(val observationId: String) : FarmUiEvent
     data class SetEditingFertilizerSession(val session: FertilizerSession?) : FarmUiEvent
     data class SetEditingSpraySession(val session: SpraySession?) : FarmUiEvent
+    data class SaveIrrigationSession(
+        val existingId: String? = null,
+        val irrigatedAtEpochMs: Long,
+        val method: IrrigationMethod,
+        val customMethod: String = "",
+        val waterSource: WaterSource,
+        val customWaterSource: String = "",
+        val durationValue: Double,
+        val durationUnit: IrrigationDurationUnit,
+        val irrigatedArea: Double,
+        val areaUnit: AreaUnit,
+        val expense: Double? = null,
+        val notes: String = "",
+        val photoUri: String? = null,
+    ) : FarmUiEvent
+    data class DeleteIrrigationSession(val sessionId: String) : FarmUiEvent
+    data class SetEditingIrrigationSession(val session: IrrigationSession?) : FarmUiEvent
+    data class SaveExpenseSession(
+        val existingId: String? = null,
+        val cropScoped: Boolean = true,
+        val occurredAtEpochMs: Long,
+        val category: ExpenseCategory,
+        val customCategory: String = "",
+        val amount: Double,
+        val notes: String = "",
+        val photoUri: String? = null,
+    ) : FarmUiEvent
+    data class DeleteExpenseSession(val sessionId: String) : FarmUiEvent
+    data class SetEditingExpenseSession(
+        val session: ExpenseSession?,
+        val cropScoped: Boolean = true,
+    ) : FarmUiEvent
 }
 
 sealed interface FarmUiEffect {
@@ -215,6 +260,9 @@ class FarmViewModel(
     private var photosJob: Job? = null
     private var fertJob: Job? = null
     private var sprayJob: Job? = null
+    private var irrigationJob: Job? = null
+    private var expenseCycleJob: Job? = null
+    private var expenseFarmJob: Job? = null
     private var obsJob: Job? = null
 
     init {
@@ -255,6 +303,14 @@ class FarmViewModel(
             is FarmUiEvent.DeleteObservation -> deleteObservation(event.observationId)
             is FarmUiEvent.SetEditingFertilizerSession -> updateState { copy(editingFertilizerSession = event.session) }
             is FarmUiEvent.SetEditingSpraySession -> updateState { copy(editingSpraySession = event.session) }
+            is FarmUiEvent.SaveIrrigationSession -> saveIrrigationSession(event)
+            is FarmUiEvent.DeleteIrrigationSession -> deleteIrrigationSession(event.sessionId)
+            is FarmUiEvent.SetEditingIrrigationSession -> updateState { copy(editingIrrigationSession = event.session) }
+            is FarmUiEvent.SaveExpenseSession -> saveExpenseSession(event)
+            is FarmUiEvent.DeleteExpenseSession -> deleteExpenseSession(event.sessionId)
+            is FarmUiEvent.SetEditingExpenseSession -> updateState {
+                copy(editingExpenseSession = event.session, expenseDefaultCropScoped = event.cropScoped)
+            }
         }
     }
 
@@ -297,6 +353,12 @@ class FarmViewModel(
         establishmentsJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
             repository.observeEstablishments(farmId).collectLatest { establishments ->
                 updateState { copy(establishments = establishments) }
+            }
+        }
+        expenseFarmJob?.cancel()
+        expenseFarmJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            repository.observeExpenseSessionsByFarm(farmId).collectLatest { list ->
+                updateState { copy(farmExpenseSessions = list) }
             }
         }
     }
@@ -382,6 +444,18 @@ class FarmViewModel(
         obsJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
             repository.observeObservations(cycleId).collectLatest { list ->
                 updateState { copy(observations = list) }
+            }
+        }
+        irrigationJob?.cancel()
+        irrigationJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            repository.observeIrrigationSessions(cycleId).collectLatest { list ->
+                updateState { copy(irrigationSessions = list) }
+            }
+        }
+        expenseCycleJob?.cancel()
+        expenseCycleJob = launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            repository.observeExpenseSessionsByCycle(cycleId).collectLatest { list ->
+                updateState { copy(expenseSessions = list) }
             }
         }
     }
@@ -809,6 +883,99 @@ class FarmViewModel(
     private fun deleteSpraySession(sessionId: String) {
         launchSafely(onError = { err -> updateState { copy(error = err) } }) {
             when (val res = repository.deleteSpraySession(sessionId, currentEpochMillis())) {
+                is AppResult.Success -> Unit
+                is AppResult.Error -> updateState { copy(error = res.error) }
+            }
+        }
+    }
+
+    private fun saveIrrigationSession(event: FarmUiEvent.SaveIrrigationSession) {
+        val est = state.value.selectedEstablishment ?: return
+        val cycleId = state.value.selectedCycleId ?: return
+        val now = currentEpochMillis()
+        val sessionId = event.existingId ?: "irr_${now}_${state.value.irrigationSessions.size + 1}"
+        val existing = event.existingId?.let { id -> state.value.irrigationSessions.firstOrNull { it.id == id } }
+        val session = IrrigationSession(
+            id = sessionId,
+            establishmentId = est.id,
+            cycleId = cycleId,
+            plotId = est.plotId,
+            irrigatedAtEpochMs = event.irrigatedAtEpochMs,
+            method = event.method,
+            customMethod = if (event.method == IrrigationMethod.OTHER) event.customMethod.trim() else "",
+            waterSource = event.waterSource,
+            customWaterSource = if (event.waterSource == WaterSource.OTHER) event.customWaterSource.trim() else "",
+            durationValue = event.durationValue,
+            durationUnit = event.durationUnit,
+            irrigatedArea = event.irrigatedArea,
+            areaUnit = event.areaUnit,
+            expense = event.expense,
+            notes = event.notes.trim(),
+            photoUri = event.photoUri,
+            createdAtEpochMs = existing?.createdAtEpochMs ?: now,
+            updatedAtEpochMs = now,
+        )
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.saveIrrigationSession(session)) {
+                is AppResult.Success -> {
+                    updateState { copy(isSubmitting = false) }
+                    sendEffect(FarmUiEffect.Saved)
+                }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun deleteIrrigationSession(sessionId: String) {
+        launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            when (val res = repository.deleteIrrigationSession(sessionId, currentEpochMillis())) {
+                is AppResult.Success -> Unit
+                is AppResult.Error -> updateState { copy(error = res.error) }
+            }
+        }
+    }
+
+    private fun saveExpenseSession(event: FarmUiEvent.SaveExpenseSession) {
+        val farm = state.value.selectedFarm ?: return
+        val est = if (event.cropScoped) state.value.selectedEstablishment else null
+        val cycleId = if (event.cropScoped) state.value.selectedCycleId else null
+        val now = currentEpochMillis()
+        val sessionId = event.existingId ?: "exp_${now}_${state.value.farmExpenseSessions.size + 1}"
+        val existing = event.existingId?.let { id ->
+            state.value.farmExpenseSessions.firstOrNull { it.id == id }
+                ?: state.value.expenseSessions.firstOrNull { it.id == id }
+        }
+        val session = ExpenseSession(
+            id = sessionId,
+            farmId = farm.id,
+            establishmentId = est?.id,
+            cycleId = cycleId,
+            plotId = est?.plotId,
+            occurredAtEpochMs = event.occurredAtEpochMs,
+            category = event.category,
+            customCategory = if (event.category == ExpenseCategory.OTHER) event.customCategory.trim() else "",
+            amount = event.amount,
+            notes = event.notes.trim(),
+            photoUri = event.photoUri,
+            createdAtEpochMs = existing?.createdAtEpochMs ?: now,
+            updatedAtEpochMs = now,
+        )
+        launchSafely(onError = { err -> updateState { copy(isSubmitting = false, error = err) } }) {
+            updateState { copy(isSubmitting = true, error = null) }
+            when (val res = repository.saveExpenseSession(session)) {
+                is AppResult.Success -> {
+                    updateState { copy(isSubmitting = false) }
+                    sendEffect(FarmUiEffect.Saved)
+                }
+                is AppResult.Error -> updateState { copy(isSubmitting = false, error = res.error) }
+            }
+        }
+    }
+
+    private fun deleteExpenseSession(sessionId: String) {
+        launchSafely(onError = { err -> updateState { copy(error = err) } }) {
+            when (val res = repository.deleteExpenseSession(sessionId, currentEpochMillis())) {
                 is AppResult.Success -> Unit
                 is AppResult.Error -> updateState { copy(error = res.error) }
             }

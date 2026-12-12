@@ -27,15 +27,15 @@ internal object BasicLocaleFormatter {
     fun formatPercent(fraction: Double, fractionDigits: Int): String =
         "${formatDecimal(fraction * 100.0, fractionDigits)}%"
 
-    fun formatCurrency(amount: Double, currencyCode: String): String {
-        val symbol = when (currencyCode.uppercase()) {
-            "INR" -> "₹"
-            "USD" -> "$"
-            "EUR" -> "€"
-            else -> "$currencyCode "
-        }
-        return "$symbol${formatDecimal(amount, 2)}"
+    fun currencySymbol(currencyCode: String): String = when (currencyCode.uppercase()) {
+        "INR" -> "₹"
+        "USD" -> "$"
+        "EUR" -> "€"
+        else -> "$currencyCode "
     }
+
+    fun formatCurrency(amount: Double, currencyCode: String): String =
+        "${currencySymbol(currencyCode)}${formatDecimal(amount, 2)}"
 
     fun formatDate(year: Int, month: Int, day: Int): String =
         "$year-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"

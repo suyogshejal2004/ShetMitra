@@ -79,6 +79,8 @@ import shetmitra.shared.generated.resources.Res
 import shetmitra.shared.generated.resources.action_delete
 import shetmitra.shared.generated.resources.action_save
 import shetmitra.shared.generated.resources.farm_notes_label
+import shetmitra.shared.generated.resources.fert_add_more_photo
+import shetmitra.shared.generated.resources.fert_remove_photo
 import shetmitra.shared.generated.resources.photo_add_title
 import shetmitra.shared.generated.resources.photo_after_label
 import shetmitra.shared.generated.resources.photo_before_label
@@ -97,6 +99,7 @@ import shetmitra.shared.generated.resources.photo_gallery_tab
 import shetmitra.shared.generated.resources.photo_missing_file
 import shetmitra.shared.generated.resources.photo_permission_denied
 import shetmitra.shared.generated.resources.photo_pick_gallery
+import shetmitra.shared.generated.resources.photo_preview_title
 import shetmitra.shared.generated.resources.photo_stage_label
 import shetmitra.shared.generated.resources.photo_take_camera
 import shetmitra.shared.generated.resources.photo_timeline_tab
@@ -423,6 +426,8 @@ fun ProgressTabContent(
     }
 }
 
+private const val MAX_PROGRESS_PHOTOS = 5
+
 @OptIn(ExperimentalTime::class)
 @Composable
 fun AddProgressPhotoSheet(
@@ -435,6 +440,7 @@ fun AddProgressPhotoSheet(
     val spacing = AppTheme.spacing
     val stages = CropStagePolicy.stagesFor(cropType)
     var selectedPaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var previewPath by remember { mutableStateOf<String?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
     var mediaError by remember { mutableStateOf<String?>(null) }
     var stage by remember { mutableStateOf(stages.first()) }
@@ -445,7 +451,12 @@ fun AddProgressPhotoSheet(
     val launcher = rememberMediaLauncher { result ->
         when (result) {
             is MediaPickResult.Success -> {
-                selectedPaths = result.media.map { it.localPath }
+                val remaining = (MAX_PROGRESS_PHOTOS - selectedPaths.size).coerceAtLeast(0)
+                if (remaining > 0) {
+                    selectedPaths = (selectedPaths + result.media.map { it.localPath }.take(remaining))
+                        .distinct()
+                        .take(MAX_PROGRESS_PHOTOS)
+                }
                 permissionDenied = false
                 mediaError = null
             }
@@ -455,6 +466,7 @@ fun AddProgressPhotoSheet(
         }
     }
 
+    val remainingPhotos = (MAX_PROGRESS_PHOTOS - selectedPaths.size).coerceAtLeast(0)
     val stageLabels = stages.associateWith { it.localizedLabel() }
     val catLabels = PhotoCategory.entries.associateWith { it.localizedLabel() }
 
@@ -463,45 +475,58 @@ fun AddProgressPhotoSheet(
         title = stringResource(Res.string.photo_add_title),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    onClick = { launcher.launchCamera() },
-                    shape = AppTheme.shapes.button,
-                    color = AppTheme.colors.primaryContainer,
-                    modifier = Modifier.weight(1f).height(48.dp),
+            if (remainingPhotos > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = spacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+                    Surface(
+                        onClick = { launcher.launchCamera() },
+                        shape = AppTheme.shapes.button,
+                        color = AppTheme.colors.primaryContainer,
+                        modifier = Modifier.weight(1f).height(48.dp),
                     ) {
-                        CompositionLocalProvider(LocalContentColor provides AppTheme.colors.onPrimaryContainer) {
-                            AppGlyph(kind = AppGlyphKind.CAMERA, size = 20.dp)
-                            Spacer(modifier = Modifier.width(spacing.xs))
-                            Text(
-                                text = stringResource(Res.string.photo_take_camera),
-                                style = AppTheme.typography.label,
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            CompositionLocalProvider(LocalContentColor provides AppTheme.colors.onPrimaryContainer) {
+                                AppGlyph(kind = AppGlyphKind.CAMERA, size = 20.dp)
+                                Spacer(modifier = Modifier.width(spacing.xs))
+                                Text(
+                                    text = if (selectedPaths.isEmpty()) {
+                                        stringResource(Res.string.photo_take_camera)
+                                    } else {
+                                        "${stringResource(Res.string.fert_add_more_photo)} (${selectedPaths.size}/$MAX_PROGRESS_PHOTOS)"
+                                    },
+                                    style = AppTheme.typography.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
-                }
-                Surface(
-                    onClick = { launcher.launchGallery(allowMultiple = true) },
-                    shape = AppTheme.shapes.button,
-                    color = AppTheme.colors.surfaceVariant,
-                    border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        AppGlyph(
-                            kind = AppGlyphKind.GALLERY,
-                            size = 20.dp,
-                            contentDescription = stringResource(Res.string.photo_pick_gallery),
-                        )
+                    Surface(
+                        onClick = {
+                            launcher.launchGallery(
+                                allowMultiple = remainingPhotos > 1,
+                                maxItems = remainingPhotos,
+                            )
+                        },
+                        shape = AppTheme.shapes.button,
+                        color = AppTheme.colors.surfaceVariant,
+                        border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            AppGlyph(
+                                kind = AppGlyphKind.GALLERY,
+                                size = 20.dp,
+                                contentDescription = stringResource(Res.string.photo_pick_gallery),
+                            )
+                        }
                     }
                 }
             }
@@ -515,15 +540,82 @@ fun AddProgressPhotoSheet(
 
             if (selectedPaths.isNotEmpty()) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${selectedPaths.size}/$MAX_PROGRESS_PHOTOS",
+                        style = AppTheme.typography.caption,
+                        color = AppTheme.colors.onSurfaceVariant,
+                    )
+                }
+                Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     selectedPaths.forEach { path ->
-                        LocalCropPhoto(
-                            localFilePath = path,
-                            contentDescription = null,
-                            modifier = Modifier.size(96.dp).clip(AppTheme.shapes.card),
-                        )
+                        Box(modifier = Modifier.size(96.dp)) {
+                            LocalCropPhoto(
+                                localFilePath = path,
+                                contentDescription = stringResource(Res.string.photo_preview_title),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(AppTheme.shapes.card)
+                                    .clickable { previewPath = path },
+                            )
+                            Surface(
+                                onClick = { selectedPaths = selectedPaths - path },
+                                shape = CircleShape,
+                                color = AppTheme.colors.surface.copy(alpha = 0.9f),
+                                contentColor = AppTheme.colors.onSurface,
+                                border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .size(24.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    AppGlyph(
+                                        kind = AppGlyphKind.CLOSE,
+                                        size = 14.dp,
+                                        contentDescription = stringResource(Res.string.fert_remove_photo),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            previewPath?.let { path ->
+                Dialog(
+                    onDismissRequest = { previewPath = null },
+                    properties = DialogProperties(usePlatformDefaultWidth = false),
+                ) {
+                    Surface(
+                        color = AppTheme.colors.background,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            LocalCropPhoto(
+                                localFilePath = path,
+                                contentDescription = stringResource(Res.string.photo_preview_title),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            IconButton(
+                                onClick = { previewPath = null },
+                                modifier = Modifier.align(Alignment.TopEnd).padding(spacing.md),
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides AppTheme.colors.onSurface) {
+                                    AppGlyph(
+                                        kind = AppGlyphKind.CLOSE,
+                                        size = 24.dp,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

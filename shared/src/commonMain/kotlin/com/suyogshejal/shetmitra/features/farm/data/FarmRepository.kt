@@ -13,10 +13,14 @@ import com.suyogshejal.shetmitra.features.farm.domain.CropProgressPhoto
 import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseCategory
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseSession
 import com.suyogshejal.shetmitra.features.farm.domain.Farm
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationMethod
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationSession
 import com.suyogshejal.shetmitra.features.farm.domain.LandPlot
 import com.suyogshejal.shetmitra.features.farm.domain.ProductionCycle
 import com.suyogshejal.shetmitra.features.farm.domain.SeasonComparisonEngine
@@ -374,6 +378,107 @@ class FarmRepository(
             val res = database.farmStore.deleteObservation(observationId)
             if (res.isSuccess) {
                 enqueueOp("crop_observation", observationId, SyncOperationType.DELETE, "{}", nowMs)
+            }
+            res
+        }
+
+    fun observeIrrigationSessions(cycleId: String): Flow<List<IrrigationSession>> =
+        database.farmStore.observeIrrigationSessions(cycleId)
+
+    suspend fun saveIrrigationSession(session: IrrigationSession): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            val res = database.farmStore.upsertIrrigationSession(session)
+            if (res.isError) return@runInTransaction res
+
+            val expense = session.expense
+            if (expense != null && expense >= 0.0) {
+                val methodTitle = if (session.method == IrrigationMethod.OTHER && session.customMethod.isNotBlank()) {
+                    session.customMethod
+                } else {
+                    session.method.name
+                }
+                val linkedRecord = FarmRecord(
+                    id = "rec_irrigation_${session.id}",
+                    establishmentId = session.establishmentId,
+                    cycleId = session.cycleId,
+                    plotId = session.plotId,
+                    recordType = FarmRecordType.IRRIGATION,
+                    title = methodTitle,
+                    notes = session.notes,
+                    occurredAtEpochMs = session.irrigatedAtEpochMs,
+                    amount = expense,
+                    sourceSessionId = session.id,
+                    photoUri = session.photoUri,
+                    createdAtEpochMs = session.createdAtEpochMs,
+                    updatedAtEpochMs = session.updatedAtEpochMs,
+                )
+                database.farmStore.upsertRecordBySourceSession(linkedRecord)
+            } else {
+                database.farmStore.deleteRecordsBySourceSession(session.id)
+            }
+            enqueueOp("irrigation_session", session.id, SyncOperationType.CREATE, session.method.name, session.updatedAtEpochMs)
+            AppResult.Success(Unit)
+        }
+
+    suspend fun deleteIrrigationSession(sessionId: String, nowMs: Long): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            database.farmStore.deleteRecordsBySourceSession(sessionId)
+            val res = database.farmStore.deleteIrrigationSession(sessionId)
+            if (res.isSuccess) {
+                enqueueOp("irrigation_session", sessionId, SyncOperationType.DELETE, "{}", nowMs)
+            }
+            res
+        }
+
+    fun observeExpenseSessionsByFarm(farmId: String): Flow<List<ExpenseSession>> =
+        database.farmStore.observeExpenseSessionsByFarm(farmId)
+
+    fun observeExpenseSessionsByCycle(cycleId: String): Flow<List<ExpenseSession>> =
+        database.farmStore.observeExpenseSessionsByCycle(cycleId)
+
+    suspend fun saveExpenseSession(session: ExpenseSession): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            val res = database.farmStore.upsertExpenseSession(session)
+            if (res.isError) return@runInTransaction res
+
+            val estId = session.establishmentId
+            val cycleId = session.cycleId
+            val plotId = session.plotId
+            if (estId != null && cycleId != null && plotId != null) {
+                val title = if (session.category == ExpenseCategory.OTHER && session.customCategory.isNotBlank()) {
+                    session.customCategory
+                } else {
+                    session.category.name
+                }
+                val linkedRecord = FarmRecord(
+                    id = "rec_expense_${session.id}",
+                    establishmentId = estId,
+                    cycleId = cycleId,
+                    plotId = plotId,
+                    recordType = FarmRecordType.EXPENSE,
+                    title = title,
+                    notes = session.notes,
+                    occurredAtEpochMs = session.occurredAtEpochMs,
+                    amount = session.amount,
+                    sourceSessionId = session.id,
+                    photoUri = session.photoUri,
+                    createdAtEpochMs = session.createdAtEpochMs,
+                    updatedAtEpochMs = session.updatedAtEpochMs,
+                )
+                database.farmStore.upsertRecordBySourceSession(linkedRecord)
+            } else {
+                database.farmStore.deleteRecordsBySourceSession(session.id)
+            }
+            enqueueOp("expense_session", session.id, SyncOperationType.CREATE, session.category.name, session.updatedAtEpochMs)
+            AppResult.Success(Unit)
+        }
+
+    suspend fun deleteExpenseSession(sessionId: String, nowMs: Long): AppResult<Unit> =
+        database.transactionRunner.runInTransaction {
+            database.farmStore.deleteRecordsBySourceSession(sessionId)
+            val res = database.farmStore.deleteExpenseSession(sessionId)
+            if (res.isSuccess) {
+                enqueueOp("expense_session", sessionId, SyncOperationType.DELETE, "{}", nowMs)
             }
             res
         }

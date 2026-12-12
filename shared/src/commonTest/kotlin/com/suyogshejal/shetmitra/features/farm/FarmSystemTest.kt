@@ -26,6 +26,8 @@ import com.suyogshejal.shetmitra.features.farm.domain.CropType
 import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
 import com.suyogshejal.shetmitra.features.farm.domain.CycleStatus
 import com.suyogshejal.shetmitra.features.farm.domain.EstablishmentStatus
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseCategory
+import com.suyogshejal.shetmitra.features.farm.domain.ExpenseSession
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecord
 import com.suyogshejal.shetmitra.features.farm.domain.FarmRecordType
 import com.suyogshejal.shetmitra.features.farm.domain.SprayDosageBasis
@@ -33,6 +35,10 @@ import com.suyogshejal.shetmitra.features.farm.domain.SprayDosageCalculator
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerCatalog
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerProductEntry
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityCalculator
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationDurationUnit
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationMethod
+import com.suyogshejal.shetmitra.features.farm.domain.IrrigationSession
+import com.suyogshejal.shetmitra.features.farm.domain.WaterSource
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerSession
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerType
@@ -492,5 +498,109 @@ class FarmSystemTest {
         )
         assertTrue(perAcre.isValid)
         assertEquals(1250.0, perAcre.productQty)
+    }
+
+    @Test
+    fun irrigationSessionSaveEditDeleteAndNoDuplicateExpense() = runBlocking {
+        val db = FakeFarmDatabase()
+        val repo = FarmRepository(db)
+
+        val initial = IrrigationSession(
+            id = "irr_1",
+            establishmentId = "est_1",
+            cycleId = "cycle_1",
+            plotId = "plot_1",
+            irrigatedAtEpochMs = 1_700_000_000_000L,
+            method = IrrigationMethod.OTHER,
+            customMethod = "Subsurface Drip",
+            waterSource = WaterSource.OTHER,
+            customWaterSource = "Community Tank",
+            durationValue = 2.0,
+            durationUnit = IrrigationDurationUnit.HOURS,
+            irrigatedArea = 2.5,
+            areaUnit = AreaUnit.ACRE,
+            expense = 450.0,
+            notes = "Morning cycle",
+            photoUri = "/tmp/p1.webp\n/tmp/p2.webp",
+            createdAtEpochMs = 1_700_000_000_000L,
+            updatedAtEpochMs = 1_700_000_000_000L,
+        )
+        assertTrue(repo.saveIrrigationSession(initial).isSuccess)
+        val savedList = repo.observeIrrigationSessions("cycle_1").first()
+        assertEquals(1, savedList.size)
+        assertEquals("Subsurface Drip", savedList.first().customMethod)
+        assertEquals(2, savedList.first().photoUris.size)
+
+        val recordsAfterSave = repo.observeRecords("cycle_1").first()
+        assertEquals(1, recordsAfterSave.size)
+        assertEquals(FarmRecordType.IRRIGATION, recordsAfterSave.first().recordType)
+        assertEquals(450.0, recordsAfterSave.first().amount)
+
+        val updated = initial.copy(
+            durationValue = 45.0,
+            durationUnit = IrrigationDurationUnit.MINUTES,
+            expense = 600.0,
+            updatedAtEpochMs = 1_700_000_010_000L,
+        )
+        assertTrue(repo.saveIrrigationSession(updated).isSuccess)
+        val updatedList = repo.observeIrrigationSessions("cycle_1").first()
+        assertEquals(1, updatedList.size)
+        assertEquals(IrrigationDurationUnit.MINUTES, updatedList.first().durationUnit)
+        assertEquals(45.0, updatedList.first().durationValue)
+
+        val recordsAfterEdit = repo.observeRecords("cycle_1").first()
+        assertEquals(1, recordsAfterEdit.size)
+        assertEquals(600.0, recordsAfterEdit.first().amount)
+
+        assertTrue(repo.deleteIrrigationSession("irr_1", 1_700_000_020_000L).isSuccess)
+        assertTrue(repo.observeIrrigationSessions("cycle_1").first().isEmpty())
+        assertTrue(repo.observeRecords("cycle_1").first().isEmpty())
+    }
+
+    @Test
+    fun expenseSessionSupportsCropAndGeneralFarmWithoutDoubleCounting() = runBlocking {
+        val db = FakeFarmDatabase()
+        val repo = FarmRepository(db)
+
+        val cropExpense = ExpenseSession(
+            id = "exp_1",
+            farmId = "farm_1",
+            establishmentId = "est_1",
+            cycleId = "cycle_1",
+            plotId = "plot_1",
+            occurredAtEpochMs = 1_700_000_000_000L,
+            category = ExpenseCategory.OTHER,
+            customCategory = "Drip Repair",
+            amount = 750.0,
+            notes = "Replaced main valve",
+            photoUri = "/tmp/e1.webp\n/tmp/e2.webp\n/tmp/e3.webp",
+            createdAtEpochMs = 1_700_000_000_000L,
+            updatedAtEpochMs = 1_700_000_000_000L,
+        )
+        assertTrue(repo.saveExpenseSession(cropExpense).isSuccess)
+        assertEquals(1, repo.observeExpenseSessionsByFarm("farm_1").first().size)
+        assertEquals(1, repo.observeExpenseSessionsByCycle("cycle_1").first().size)
+        assertEquals(3, repo.observeExpenseSessionsByCycle("cycle_1").first().first().photoUris.size)
+        assertEquals(1, repo.observeRecords("cycle_1").first().size)
+        assertEquals(750.0, repo.observeRecords("cycle_1").first().first().amount)
+
+        // Editing to general farm expense removes linked cycle FarmRecord while keeping farm history
+        val editedGeneral = cropExpense.copy(
+            establishmentId = null,
+            cycleId = null,
+            plotId = null,
+            category = ExpenseCategory.LABOUR,
+            customCategory = "",
+            amount = 900.0,
+            updatedAtEpochMs = 1_700_000_010_000L,
+        )
+        assertTrue(repo.saveExpenseSession(editedGeneral).isSuccess)
+        assertEquals(1, repo.observeExpenseSessionsByFarm("farm_1").first().size)
+        assertEquals(900.0, repo.observeExpenseSessionsByFarm("farm_1").first().first().amount)
+        assertTrue(repo.observeExpenseSessionsByCycle("cycle_1").first().isEmpty())
+        assertTrue(repo.observeRecords("cycle_1").first().isEmpty())
+
+        assertTrue(repo.deleteExpenseSession("exp_1", 1_700_000_020_000L).isSuccess)
+        assertTrue(repo.observeExpenseSessionsByFarm("farm_1").first().isEmpty())
     }
 }

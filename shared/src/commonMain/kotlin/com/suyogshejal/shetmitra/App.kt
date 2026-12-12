@@ -41,6 +41,8 @@ import com.suyogshejal.shetmitra.features.auth.OnboardingScreen
 import com.suyogshejal.shetmitra.features.auth.SplashScreen
 import com.suyogshejal.shetmitra.features.farm.ui.AddCropWizardScreen
 import com.suyogshejal.shetmitra.features.farm.ui.CropWorkspaceScreen
+import com.suyogshejal.shetmitra.features.farm.ui.ExpenseHistoryScreen
+import com.suyogshejal.shetmitra.features.farm.ui.ExpensePreviewScreen
 import com.suyogshejal.shetmitra.features.farm.ui.FarmDetailScreen
 import com.suyogshejal.shetmitra.features.farm.ui.FarmHomeBody
 import com.suyogshejal.shetmitra.features.farm.ui.FarmListScreen
@@ -48,8 +50,11 @@ import com.suyogshejal.shetmitra.features.farm.ui.FarmUiEvent
 import com.suyogshejal.shetmitra.features.farm.ui.FarmViewModel
 import com.suyogshejal.shetmitra.features.farm.ui.FawarniNondvaScreen
 import com.suyogshejal.shetmitra.features.farm.ui.FertilizerPreviewScreen
+import com.suyogshejal.shetmitra.features.farm.ui.IrrigationPreviewScreen
+import com.suyogshejal.shetmitra.features.farm.ui.KharchNondvaScreen
 import com.suyogshejal.shetmitra.features.farm.ui.KhatNondvaScreen
 import com.suyogshejal.shetmitra.features.farm.ui.SeasonComparisonScreen
+import com.suyogshejal.shetmitra.features.farm.ui.SinchanaNondvaScreen
 import com.suyogshejal.shetmitra.features.farm.ui.SprayPreviewScreen
 import com.suyogshejal.shetmitra.localization.AppLocaleProvider
 import org.jetbrains.compose.resources.stringResource
@@ -93,6 +98,8 @@ fun App(
                 var selectedHomeTab by remember { mutableStateOf("farms") }
                 var previewFertilizerSessionId by remember { mutableStateOf<String?>(null) }
                 var previewSpraySessionId by remember { mutableStateOf<String?>(null) }
+                var previewIrrigationSessionId by remember { mutableStateOf<String?>(null) }
+                var previewExpenseSessionId by remember { mutableStateOf<String?>(null) }
 
                 PlatformBackHandler(
                     enabled = when (uiState.route) {
@@ -113,6 +120,14 @@ fun App(
                         }
                         AppRoute.SPRAY_ENTRY -> {
                             farmViewModel.onEvent(FarmUiEvent.SetEditingSpraySession(null))
+                            authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                        }
+                        AppRoute.IRRIGATION_ENTRY -> {
+                            farmViewModel.onEvent(FarmUiEvent.SetEditingIrrigationSession(null))
+                            authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                        }
+                        AppRoute.EXPENSE_ENTRY -> {
+                            farmViewModel.onEvent(FarmUiEvent.SetEditingExpenseSession(null))
                             authViewModel.onEvent(AuthUiEvent.NavigateBack)
                         }
                         else -> authViewModel.onEvent(AuthUiEvent.NavigateBack)
@@ -199,6 +214,7 @@ fun App(
                                         },
                                         onOpenFarmDetail = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.FARM_DETAIL)) },
                                         onOpenWorkspace = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.CROP_WORKSPACE)) },
+                                        onOpenExpenses = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.EXPENSE_HISTORY)) },
                                         modifier = Modifier.fillMaxSize().padding(padding),
                                     )
                                 } else {
@@ -258,6 +274,22 @@ fun App(
                                 farmViewModel.onEvent(FarmUiEvent.SetEditingSpraySession(session))
                                 authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.SPRAY_ENTRY))
                             },
+                            onOpenIrrigationPreview = { session ->
+                                previewIrrigationSessionId = session.id
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.IRRIGATION_PREVIEW))
+                            },
+                            onOpenIrrigationEntry = { session ->
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingIrrigationSession(session))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.IRRIGATION_ENTRY))
+                            },
+                            onOpenExpensePreview = { session ->
+                                previewExpenseSessionId = session.id
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.EXPENSE_PREVIEW))
+                            },
+                            onOpenExpenseEntry = { session ->
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingExpenseSession(session, cropScoped = true))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.EXPENSE_ENTRY))
+                            },
                             onOpenComparison = { authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.SEASON_COMPARISON)) },
                             onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
                         )
@@ -306,6 +338,84 @@ fun App(
                             onEvent = farmViewModel::onEvent,
                             onDone = {
                                 farmViewModel.onEvent(FarmUiEvent.SetEditingSpraySession(null))
+                                authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                            },
+                        )
+                        AppRoute.IRRIGATION_PREVIEW -> IrrigationPreviewScreen(
+                            uiState = farmUiState,
+                            sessionId = previewIrrigationSessionId,
+                            language = activeLanguage,
+                            onEdit = { session ->
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingIrrigationSession(session))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.IRRIGATION_ENTRY))
+                            },
+                            onDelete = { sessionId ->
+                                farmViewModel.onEvent(FarmUiEvent.DeleteIrrigationSession(sessionId))
+                            },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
+                        )
+                        AppRoute.IRRIGATION_ENTRY -> SinchanaNondvaScreen(
+                            uiState = farmUiState,
+                            initialSession = farmUiState.editingIrrigationSession,
+                            effects = farmViewModel.effects,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onDone = {
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingIrrigationSession(null))
+                                authViewModel.onEvent(AuthUiEvent.NavigateBack)
+                            },
+                        )
+                        AppRoute.EXPENSE_HISTORY -> ExpenseHistoryScreen(
+                            uiState = farmUiState,
+                            language = activeLanguage,
+                            onAddExpense = {
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingExpenseSession(null, cropScoped = false))
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.EXPENSE_ENTRY))
+                            },
+                            onPreviewExpense = { session ->
+                                previewExpenseSessionId = session.id
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.EXPENSE_PREVIEW))
+                            },
+                            onEditExpense = { session ->
+                                farmViewModel.onEvent(
+                                    FarmUiEvent.SetEditingExpenseSession(
+                                        session = session,
+                                        cropScoped = session.establishmentId != null,
+                                    ),
+                                )
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.EXPENSE_ENTRY))
+                            },
+                            onDeleteExpense = { sessionId ->
+                                farmViewModel.onEvent(FarmUiEvent.DeleteExpenseSession(sessionId))
+                            },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
+                        )
+                        AppRoute.EXPENSE_PREVIEW -> ExpensePreviewScreen(
+                            uiState = farmUiState,
+                            sessionId = previewExpenseSessionId,
+                            language = activeLanguage,
+                            onEdit = { session ->
+                                farmViewModel.onEvent(
+                                    FarmUiEvent.SetEditingExpenseSession(
+                                        session = session,
+                                        cropScoped = session.establishmentId != null,
+                                    ),
+                                )
+                                authViewModel.onEvent(AuthUiEvent.Navigate(AppRoute.EXPENSE_ENTRY))
+                            },
+                            onDelete = { sessionId ->
+                                farmViewModel.onEvent(FarmUiEvent.DeleteExpenseSession(sessionId))
+                            },
+                            onBack = { authViewModel.onEvent(AuthUiEvent.NavigateBack) },
+                        )
+                        AppRoute.EXPENSE_ENTRY -> KharchNondvaScreen(
+                            uiState = farmUiState,
+                            initialSession = farmUiState.editingExpenseSession,
+                            effects = farmViewModel.effects,
+                            language = activeLanguage,
+                            onEvent = farmViewModel::onEvent,
+                            onDone = {
+                                farmViewModel.onEvent(FarmUiEvent.SetEditingExpenseSession(null))
                                 authViewModel.onEvent(AuthUiEvent.NavigateBack)
                             },
                         )
