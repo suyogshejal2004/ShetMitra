@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +83,7 @@ import shetmitra.shared.generated.resources.action_save
 import shetmitra.shared.generated.resources.farm_notes_label
 import shetmitra.shared.generated.resources.fert_add_more_photo
 import shetmitra.shared.generated.resources.fert_remove_photo
+import shetmitra.shared.generated.resources.overview_tab_photos
 import shetmitra.shared.generated.resources.photo_add_title
 import shetmitra.shared.generated.resources.photo_after_label
 import shetmitra.shared.generated.resources.photo_before_label
@@ -105,6 +108,211 @@ import shetmitra.shared.generated.resources.photo_take_camera
 import shetmitra.shared.generated.resources.photo_timeline_tab
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+
+data class ProgressPhotoBatch(
+    val cover: CropProgressPhoto,
+    val photos: List<CropProgressPhoto>,
+)
+
+fun groupProgressPhotoBatches(photos: List<CropProgressPhoto>): List<ProgressPhotoBatch> {
+    if (photos.isEmpty()) return emptyList()
+    val sorted = photos.sortedByDescending { it.photoDateEpochMs }
+    val batches = mutableListOf<MutableList<CropProgressPhoto>>()
+    for (photo in sorted) {
+        val matching = batches.firstOrNull { group ->
+            val head = group.first()
+            head.photoDateEpochMs == photo.photoDateEpochMs &&
+                head.cropStage == photo.cropStage &&
+                head.category == photo.category &&
+                head.notes == photo.notes &&
+                kotlin.math.abs(head.createdAtEpochMs - photo.createdAtEpochMs) <= 2_500L
+        }
+        if (matching != null) {
+            matching += photo
+        } else {
+            batches += mutableListOf(photo)
+        }
+    }
+    return batches.map { ProgressPhotoBatch(cover = it.first(), photos = it) }
+}
+
+@Composable
+fun ProgressPhotosShowcaseLayout(
+    photos: List<CropProgressPhoto>,
+    language: AppLanguage,
+    compareSelection: List<String> = emptyList(),
+    onBatchClick: (ProgressPhotoBatch) -> Unit,
+) {
+    val colors = AppTheme.colors
+    val spacing = AppTheme.spacing
+    val typography = AppTheme.typography
+    val batches = remember(photos) { groupProgressPhotoBatches(photos) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.overview_tab_photos),
+                style = typography.title,
+                color = colors.onSurface,
+            )
+            Text(
+                text = "${photos.size} ${stringResource(Res.string.overview_tab_photos)}",
+                style = typography.caption,
+                color = colors.onSurfaceVariant,
+            )
+        }
+
+        val heroBatches = batches.take(2)
+        val gridBatches = batches.drop(2)
+
+        heroBatches.forEach { batch ->
+            val photo = batch.cover
+            val isPicked = photo.id in compareSelection
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(
+                    width = if (isPicked) 2.dp else 1.dp,
+                    color = if (isPicked) colors.primary else colors.outlineVariant,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(190.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { onBatchClick(batch) },
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LocalCropPhoto(
+                        localFilePath = photo.localFilePath,
+                        contentDescription = photo.cropStage.localizedLabel(),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (isPicked) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(spacing.sm)
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(colors.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
+                                AppGlyph(kind = AppGlyphKind.CHECK, size = 14.dp)
+                            }
+                        }
+                    } else if (batch.photos.size > 1) {
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.inverseSurface.copy(alpha = 0.78f),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(spacing.sm),
+                        ) {
+                            Text(
+                                text = "1/${batch.photos.size}",
+                                style = typography.caption,
+                                color = colors.inverseOnSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.inverseSurface.copy(alpha = 0.72f),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(spacing.sm),
+                    ) {
+                        Text(
+                            text = "${formatEpochMillisDate(photo.photoDateEpochMs, language)} • ${photo.cropStage.localizedLabel()}",
+                            style = typography.caption,
+                            color = colors.inverseOnSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (gridBatches.isNotEmpty()) {
+            AdaptiveGrid(
+                items = gridBatches,
+                compactColumns = 2,
+                mediumColumns = 3,
+                expandedColumns = 4,
+            ) { batch ->
+                val photo = batch.cover
+                val isPicked = photo.id in compareSelection
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(
+                        width = if (isPicked) 2.dp else 1.dp,
+                        color = if (isPicked) colors.primary else colors.outlineVariant,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.25f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onBatchClick(batch) },
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LocalCropPhoto(
+                            localFilePath = photo.localFilePath,
+                            contentDescription = photo.cropStage.localizedLabel(),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (isPicked) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(spacing.xs)
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
+                                    AppGlyph(kind = AppGlyphKind.CHECK, size = 14.dp)
+                                }
+                            }
+                        } else if (batch.photos.size > 1) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.inverseSurface.copy(alpha = 0.78f),
+                                modifier = Modifier.align(Alignment.TopEnd).padding(spacing.xs),
+                            ) {
+                                Text(
+                                    text = "1/${batch.photos.size}",
+                                    style = typography.caption,
+                                    color = colors.inverseOnSurface,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.inverseSurface.copy(alpha = 0.72f),
+                            modifier = Modifier.align(Alignment.BottomStart).padding(spacing.xs),
+                        ) {
+                            Text(
+                                text = formatEpochMillisDate(photo.photoDateEpochMs, language),
+                                style = typography.caption,
+                                color = colors.inverseOnSurface,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun LocalCropPhoto(
@@ -166,10 +374,11 @@ fun ProgressTabContent(
     var compareMode by remember { mutableStateOf(false) }
     var compareSelection by remember { mutableStateOf<List<String>>(emptyList()) }
     var showCompareDialog by remember { mutableStateOf(false) }
-    var viewingPhoto by remember { mutableStateOf<CropProgressPhoto?>(null) }
+    var viewingBatch by remember { mutableStateOf<ProgressPhotoBatch?>(null) }
 
     val availableStages = CropStagePolicy.stagesFor(establishment.cropType)
     val filteredPhotos = photos.filter { selectedStageFilter == null || it.cropStage == selectedStageFilter }
+    val filteredBatches = remember(filteredPhotos) { groupProgressPhotoBatches(filteredPhotos) }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -247,79 +456,31 @@ fun ProgressTabContent(
             onPrimaryAction = onRequestAddPhoto,
         )
     } else if (isGalleryMode) {
-        AdaptiveGrid(
-            items = filteredPhotos,
-            compactColumns = 2,
-            mediumColumns = 3,
-            expandedColumns = 4,
-        ) { photo ->
-            val isPicked = photo.id in compareSelection
-            Surface(
-                shape = AppTheme.shapes.card,
-                border = BorderStroke(
-                    width = if (isPicked) 2.dp else 1.dp,
-                    color = if (isPicked) colors.primary else colors.outlineVariant,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(AppTheme.shapes.card)
-                    .clickable {
-                        if (compareMode) {
-                            compareSelection = when {
-                                isPicked -> compareSelection - photo.id
-                                compareSelection.size < 2 -> compareSelection + photo.id
-                                else -> listOf(compareSelection.last(), photo.id)
-                            }
-                        } else {
-                            viewingPhoto = photo
-                        }
-                    },
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    LocalCropPhoto(
-                        localFilePath = photo.localFilePath,
-                        contentDescription = photo.cropStage.localizedLabel(),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    if (isPicked) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(spacing.xs)
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(colors.primary),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
-                                AppGlyph(kind = AppGlyphKind.CHECK, size = 14.dp)
-                            }
-                        }
+        ProgressPhotosShowcaseLayout(
+            photos = filteredPhotos,
+            language = language,
+            compareSelection = compareSelection,
+            onBatchClick = { batch ->
+                val photo = batch.cover
+                if (compareMode) {
+                    val isPicked = photo.id in compareSelection
+                    compareSelection = when {
+                        isPicked -> compareSelection - photo.id
+                        compareSelection.size < 2 -> compareSelection + photo.id
+                        else -> listOf(compareSelection.last(), photo.id)
                     }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .background(colors.inverseSurface.copy(alpha = 0.7f))
-                            .padding(horizontal = spacing.xs, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = formatEpochMillisDate(photo.photoDateEpochMs, language),
-                            style = AppTheme.typography.caption,
-                            color = colors.inverseOnSurface,
-                            maxLines = 1,
-                        )
-                    }
+                } else {
+                    viewingBatch = batch
                 }
-            }
-        }
+            },
+        )
     } else {
         Column(
             verticalArrangement = Arrangement.spacedBy(spacing.md),
             modifier = Modifier.animateContentSize(),
         ) {
-            filteredPhotos.forEach { photo ->
+            filteredBatches.forEach { batch ->
+                val photo = batch.cover
                 val isPicked = photo.id in compareSelection
                 Surface(
                     shape = AppTheme.shapes.card,
@@ -339,7 +500,7 @@ fun ProgressTabContent(
                                     else -> listOf(compareSelection.last(), photo.id)
                                 }
                             } else {
-                                viewingPhoto = photo
+                                viewingBatch = batch
                             }
                         },
                 ) {
@@ -398,29 +559,30 @@ fun ProgressTabContent(
         }
     }
 
-    viewingPhoto?.let { selected ->
+    viewingBatch?.let { selectedBatch ->
         PhotoViewerDialog(
-            photo = selected,
+            photos = selectedBatch.photos,
             cropType = establishment.cropType,
             language = language,
-            onDismiss = { viewingPhoto = null },
-            onSaveMetadata = { updatedStage, updatedCat, updatedDate, updatedNotes ->
+            onDismiss = { viewingBatch = null },
+            onSaveMetadata = { targetPhoto, updatedStage, updatedCat, updatedDate, updatedNotes ->
                 onEvent(
                     FarmUiEvent.SaveProgressPhoto(
-                        existingId = selected.id,
-                        localFilePath = selected.localFilePath,
+                        existingId = targetPhoto.id,
+                        localFilePath = targetPhoto.localFilePath,
                         photoDateEpochMs = updatedDate,
                         cropStage = updatedStage,
                         category = updatedCat,
                         notes = updatedNotes,
-                        observationId = selected.observationId,
+                        observationId = targetPhoto.observationId,
                     ),
                 )
-                viewingPhoto = null
+                viewingBatch = null
             },
-            onDelete = {
-                onEvent(FarmUiEvent.DeleteProgressPhoto(selected.id))
-                viewingPhoto = null
+            onDelete = { targetPhoto ->
+                onEvent(FarmUiEvent.DeleteProgressPhoto(targetPhoto.id))
+                val remaining = selectedBatch.photos.filterNot { it.id == targetPhoto.id }
+                viewingBatch = if (remaining.isEmpty()) null else selectedBatch.copy(cover = remaining.first(), photos = remaining)
             },
         )
     }
@@ -754,22 +916,27 @@ private fun ComparePhotoCard(
 }
 
 @Composable
-private fun PhotoViewerDialog(
-    photo: CropProgressPhoto,
+fun PhotoViewerDialog(
+    photos: List<CropProgressPhoto>,
     cropType: CropType,
     language: AppLanguage,
     onDismiss: () -> Unit,
-    onSaveMetadata: (CropStage, PhotoCategory, Long, String) -> Unit,
-    onDelete: () -> Unit,
+    onSaveMetadata: (CropProgressPhoto, CropStage, PhotoCategory, Long, String) -> Unit,
+    onDelete: (CropProgressPhoto) -> Unit,
 ) {
+    if (photos.isEmpty()) return
     val colors = AppTheme.colors
     val spacing = AppTheme.spacing
     val stages = CropStagePolicy.stagesFor(cropType)
-    var editing by remember { mutableStateOf(false) }
-    var stage by remember(photo) { mutableStateOf(photo.cropStage) }
-    var category by remember(photo) { mutableStateOf(photo.category) }
-    var dateMillis by remember(photo) { mutableLongStateOf(photo.photoDateEpochMs) }
-    var notes by remember(photo) { mutableStateOf(photo.notes) }
+    var currentIndex by remember(photos) { mutableIntStateOf(0) }
+    val safeIndex = currentIndex.coerceIn(0, photos.lastIndex)
+    val photo = photos[safeIndex]
+
+    var editing by remember(photo.id) { mutableStateOf(false) }
+    var stage by remember(photo.id) { mutableStateOf(photo.cropStage) }
+    var category by remember(photo.id) { mutableStateOf(photo.category) }
+    var dateMillis by remember(photo.id) { mutableLongStateOf(photo.photoDateEpochMs) }
+    var notes by remember(photo.id) { mutableStateOf(photo.notes) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val stageLabels = stages.associateWith { it.localizedLabel() }
@@ -792,11 +959,19 @@ private fun PhotoViewerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = formatEpochMillisDate(photo.photoDateEpochMs, language),
-                        style = AppTheme.typography.title,
-                        color = colors.onBackground,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        Text(
+                            text = formatEpochMillisDate(photo.photoDateEpochMs, language),
+                            style = AppTheme.typography.title,
+                            color = colors.onBackground,
+                        )
+                        if (photos.size > 1) {
+                            StatusBadge(text = "${safeIndex + 1}/${photos.size}", tone = StatusTone.INFO)
+                        }
+                    }
                     IconButton(onClick = onDismiss) {
                         AppGlyph(kind = AppGlyphKind.CLOSE)
                     }
@@ -808,6 +983,34 @@ private fun PhotoViewerDialog(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().height(320.dp).clip(AppTheme.shapes.card),
                 )
+
+                if (photos.size > 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        photos.forEachIndexed { idx, item ->
+                            val selected = idx == safeIndex
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) colors.primary else colors.outlineVariant,
+                                ),
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { currentIndex = idx },
+                            ) {
+                                LocalCropPhoto(
+                                    localFilePath = item.localFilePath,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (!editing) {
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -861,7 +1064,7 @@ private fun PhotoViewerDialog(
                     )
                     PrimaryButton(
                         text = stringResource(Res.string.action_save),
-                        onClick = { onSaveMetadata(stage, category, dateMillis, notes) },
+                        onClick = { onSaveMetadata(photo, stage, category, dateMillis, notes) },
                         fullWidth = true,
                     )
                 }
@@ -875,7 +1078,7 @@ private fun PhotoViewerDialog(
             description = stringResource(Res.string.photo_delete_confirm_desc),
             onConfirm = {
                 showDeleteConfirm = false
-                onDelete()
+                onDelete(photo)
             },
             onDismiss = { showDeleteConfirm = false },
         )

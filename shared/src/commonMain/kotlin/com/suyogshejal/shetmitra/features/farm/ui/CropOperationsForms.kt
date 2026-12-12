@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.suyogshejal.shetmitra.core.design.components.buttons.OutlinedButton
 import com.suyogshejal.shetmitra.core.design.components.buttons.PrimaryButton
 import com.suyogshejal.shetmitra.core.design.components.buttons.TextButton
@@ -119,31 +120,31 @@ fun QuickAddMenuSheet(
             ActionCard(
                 title = stringResource(Res.string.photo_add_title),
                 subtitle = "",
-                leadingIcon = { AppGlyph(kind = AppGlyphKind.INFO) },
+                leadingIcon = { Action3dIcon(kind = Action3dKind.PHOTO, size = 28.dp) },
                 onClick = { onSelect(QuickAddAction.PROGRESS_PHOTO) },
             )
             ActionCard(
                 title = stringResource(Res.string.rec_type_fertilizer),
                 subtitle = "",
-                leadingIcon = { AppGlyph(kind = AppGlyphKind.ADD) },
+                leadingIcon = { Action3dIcon(kind = Action3dKind.FERTILIZER, size = 28.dp) },
                 onClick = { onSelect(QuickAddAction.FERTILIZER) },
             )
             ActionCard(
                 title = stringResource(Res.string.rec_type_spray),
                 subtitle = "",
-                leadingIcon = { AppGlyph(kind = AppGlyphKind.WARNING) },
+                leadingIcon = { Action3dIcon(kind = Action3dKind.SPRAY, size = 28.dp) },
                 onClick = { onSelect(QuickAddAction.SPRAY) },
             )
             ActionCard(
                 title = stringResource(Res.string.rec_type_irrigation),
                 subtitle = "",
-                leadingIcon = { AppGlyph(kind = AppGlyphKind.CLOCK) },
+                leadingIcon = { Action3dIcon(kind = Action3dKind.IRRIGATION, size = 28.dp) },
                 onClick = { onSelect(QuickAddAction.IRRIGATION) },
             )
             ActionCard(
                 title = stringResource(Res.string.rec_type_expense),
                 subtitle = "",
-                leadingIcon = { AppGlyph(kind = AppGlyphKind.RECORDS) },
+                leadingIcon = { Action3dIcon(kind = Action3dKind.EXPENSE, size = 28.dp) },
                 onClick = { onSelect(QuickAddAction.OTHER_EXPENSE) },
             )
         }

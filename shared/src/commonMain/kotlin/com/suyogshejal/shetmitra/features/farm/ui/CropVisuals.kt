@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,10 +18,19 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.suyogshejal.shetmitra.core.design.theme.AppTheme
 import com.suyogshejal.shetmitra.features.farm.domain.CropVisualKind
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import shetmitra.shared.generated.resources.Res
+import shetmitra.shared.generated.resources.action_expense
+import shetmitra.shared.generated.resources.action_fertilizer
+import shetmitra.shared.generated.resources.action_harvest
+import shetmitra.shared.generated.resources.action_irrigation
+import shetmitra.shared.generated.resources.action_photo
+import shetmitra.shared.generated.resources.action_spray
 
 /**
  * Renders the bundled 3D WebP crop image when [imageRes] is present, or falls back
@@ -238,4 +248,36 @@ fun CropArtwork(
             }
         }
     }
+}
+
+enum class Action3dKind {
+    FERTILIZER,
+    SPRAY,
+    IRRIGATION,
+    EXPENSE,
+    PHOTO,
+    HARVEST,
+}
+
+@Composable
+fun Action3dIcon(
+    kind: Action3dKind,
+    size: Dp = 28.dp,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    val res = when (kind) {
+        Action3dKind.FERTILIZER -> Res.drawable.action_fertilizer
+        Action3dKind.SPRAY -> Res.drawable.action_spray
+        Action3dKind.IRRIGATION -> Res.drawable.action_irrigation
+        Action3dKind.EXPENSE -> Res.drawable.action_expense
+        Action3dKind.PHOTO -> Res.drawable.action_photo
+        Action3dKind.HARVEST -> Res.drawable.action_harvest
+    }
+    Image(
+        painter = painterResource(res),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size),
+    )
 }

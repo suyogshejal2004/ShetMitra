@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import com.suyogshejal.shetmitra.core.design.components.icons.AppGlyphKind
 import com.suyogshejal.shetmitra.features.farm.domain.ApplicationMethod
 import com.suyogshejal.shetmitra.features.farm.domain.CropStage
+import com.suyogshejal.shetmitra.features.farm.domain.CycleKind
 import com.suyogshejal.shetmitra.features.farm.domain.ExpenseCategory
 import com.suyogshejal.shetmitra.features.farm.domain.ExpenseSession
 import com.suyogshejal.shetmitra.features.farm.domain.FertilizerQuantityUnit
@@ -11,6 +12,7 @@ import com.suyogshejal.shetmitra.features.farm.domain.FertilizerType
 import com.suyogshejal.shetmitra.features.farm.domain.IrrigationDurationUnit
 import com.suyogshejal.shetmitra.features.farm.domain.IrrigationMethod
 import com.suyogshejal.shetmitra.features.farm.domain.IrrigationSession
+import com.suyogshejal.shetmitra.features.farm.domain.LifecycleStrategy
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationCategory
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationSeverity
 import com.suyogshejal.shetmitra.features.farm.domain.ObservationStatus
@@ -23,6 +25,10 @@ import com.suyogshejal.shetmitra.localization.AppLanguage
 import com.suyogshejal.shetmitra.localization.LocaleFormatter
 import org.jetbrains.compose.resources.stringResource
 import shetmitra.shared.generated.resources.Res
+import shetmitra.shared.generated.resources.cycle_kind_bahar
+import shetmitra.shared.generated.resources.cycle_kind_plant
+import shetmitra.shared.generated.resources.cycle_kind_ratoon
+import shetmitra.shared.generated.resources.cycle_kind_season
 import shetmitra.shared.generated.resources.expense_cat_fuel
 import shetmitra.shared.generated.resources.expense_cat_labour
 import shetmitra.shared.generated.resources.expense_cat_other
@@ -75,6 +81,9 @@ import shetmitra.shared.generated.resources.photo_cat_fruit_setting
 import shetmitra.shared.generated.resources.photo_cat_general
 import shetmitra.shared.generated.resources.photo_cat_new_leaves
 import shetmitra.shared.generated.resources.photo_cat_other
+import shetmitra.shared.generated.resources.workspace_lifecycle_bahar
+import shetmitra.shared.generated.resources.workspace_lifecycle_ratoon
+import shetmitra.shared.generated.resources.workspace_lifecycle_season
 import shetmitra.shared.generated.resources.photo_cat_pest
 import shetmitra.shared.generated.resources.spray_cat_fungicide
 import shetmitra.shared.generated.resources.spray_cat_herbicide
@@ -270,6 +279,21 @@ fun ExpenseCategory.glyphKind(): AppGlyphKind = when (this) {
 @Composable
 fun ExpenseSession.resolvedCategoryLabel(): String =
     if (category == ExpenseCategory.OTHER && customCategory.isNotBlank()) customCategory else category.localizedLabel()
+
+@Composable
+fun LifecycleStrategy.localizedLabel(): String = when (this) {
+    LifecycleStrategy.BAHAR_CONTINUOUS -> stringResource(Res.string.workspace_lifecycle_bahar)
+    LifecycleStrategy.PLANT_AND_RATOON -> stringResource(Res.string.workspace_lifecycle_ratoon)
+    LifecycleStrategy.SINGLE_SEASON -> stringResource(Res.string.workspace_lifecycle_season)
+}
+
+@Composable
+fun CycleKind.localizedLabel(): String = when (this) {
+    CycleKind.BAHAR -> stringResource(Res.string.cycle_kind_bahar)
+    CycleKind.PLANT_CROP -> stringResource(Res.string.cycle_kind_plant)
+    CycleKind.RATOON -> stringResource(Res.string.cycle_kind_ratoon)
+    CycleKind.SEASON -> stringResource(Res.string.cycle_kind_season)
+}
 
 fun formatEpochMillisDate(epochMillis: Long, language: AppLanguage): String {
     val z = kotlin.math.floor(epochMillis.toDouble() / 86_400_000.0).toLong() + 719468L

@@ -44,6 +44,11 @@ enum class AppGlyphKind {
     SUPPLIES,
     TRANSPORT,
     SEEDS,
+    FERTILIZER_FLASK,
+    SPRAY_LEAF,
+    WATER_DROP,
+    TREND_UP,
+    FILTER,
 }
 
 @Composable
@@ -224,6 +229,38 @@ fun AppGlyph(
             AppGlyphKind.SEEDS -> {
                 drawOval(tint, topLeft = Offset(w * 0.28f, h * 0.18f), size = Size(w * 0.44f, h * 0.64f), style = Stroke(stroke))
                 drawLine(tint, Offset(w * 0.5f, h * 0.28f), Offset(w * 0.5f, h * 0.72f), stroke, StrokeCap.Round)
+            }
+            AppGlyphKind.FERTILIZER_FLASK -> {
+                drawLine(tint, Offset(w * 0.36f, h * 0.16f), Offset(w * 0.64f, h * 0.16f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.42f, h * 0.16f), Offset(w * 0.42f, h * 0.38f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.58f, h * 0.16f), Offset(w * 0.58f, h * 0.38f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.42f, h * 0.38f), Offset(w * 0.2f, h * 0.8f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.58f, h * 0.38f), Offset(w * 0.8f, h * 0.8f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.2f, h * 0.8f), Offset(w * 0.8f, h * 0.8f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.3f, h * 0.64f), Offset(w * 0.7f, h * 0.64f), stroke, StrokeCap.Round)
+            }
+            AppGlyphKind.SPRAY_LEAF -> {
+                drawOval(tint, topLeft = Offset(w * 0.22f, h * 0.2f), size = Size(w * 0.56f, h * 0.56f), style = Stroke(stroke))
+                drawLine(tint, Offset(w * 0.22f, h * 0.78f), Offset(w * 0.7f, h * 0.3f), stroke, StrokeCap.Round)
+            }
+            AppGlyphKind.WATER_DROP -> {
+                drawOval(tint, topLeft = Offset(w * 0.26f, h * 0.34f), size = Size(w * 0.48f, h * 0.5f), style = Stroke(stroke))
+                drawLine(tint, Offset(w * 0.5f, h * 0.16f), Offset(w * 0.3f, h * 0.48f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.5f, h * 0.16f), Offset(w * 0.7f, h * 0.48f), stroke, StrokeCap.Round)
+            }
+            AppGlyphKind.TREND_UP -> {
+                drawLine(tint, Offset(w * 0.16f, h * 0.7f), Offset(w * 0.42f, h * 0.44f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.42f, h * 0.44f), Offset(w * 0.58f, h * 0.58f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.58f, h * 0.58f), Offset(w * 0.84f, h * 0.28f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.66f, h * 0.28f), Offset(w * 0.84f, h * 0.28f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.84f, h * 0.28f), Offset(w * 0.84f, h * 0.46f), stroke, StrokeCap.Round)
+            }
+            AppGlyphKind.FILTER -> {
+                drawLine(tint, Offset(w * 0.18f, h * 0.24f), Offset(w * 0.82f, h * 0.24f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.18f, h * 0.24f), Offset(w * 0.42f, h * 0.54f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.82f, h * 0.24f), Offset(w * 0.58f, h * 0.54f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.42f, h * 0.54f), Offset(w * 0.42f, h * 0.8f), stroke, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.58f, h * 0.54f), Offset(w * 0.58f, h * 0.74f), stroke, StrokeCap.Round)
             }
         }
     }
